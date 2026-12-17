@@ -1,0 +1,16 @@
+@* Vertical activity list; newest first. *@
+@if (Items.Count == 0) { <p class="muted" style="margin:0">No activity yet.</p> }
+else
+{
+    <ol class="timeline">
+        @foreach (var item in Items)
+        {
+            <li class="tone-@item.Tone"><strong>@item.Title</strong><small>@item.When.ToUniversalTime().ToString("dd MMM yyyy, HH:mm") UTC @(string.IsNullOrEmpty(item.Who) ? "" : $"· {item.Who}")</small>
+                @if (!string.IsNullOrWhiteSpace(item.Text)) { <p>@item.Text</p> }</li>
+        }
+    </ol>
+}
+@code {
+    public sealed record Item(DateTime When, string Title, string? Who = null, string? Text = null, string Tone = "neutral");
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+}

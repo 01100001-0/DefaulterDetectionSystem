@@ -1,0 +1,31 @@
+@if (Records.Count == 0)
+{
+    <div class="empty-state" role="status"><h2>No records found</h2><p>Try clearing the filters. Records appear here after they are saved to the database.</p></div>
+}
+else
+{
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Records table">
+        <table class="records-table">
+            <caption class="visually-hidden">@Caption</caption>
+            <thead><tr><th scope="col">@FirstColumn</th><th scope="col">Reference / role</th><th scope="col">Status</th><th scope="col">Created (UTC)</th><th scope="col">Details</th></tr></thead>
+            <tbody>
+                @foreach (var record in Records)
+                {
+                    <tr>
+                        <td><strong>@record.Title</strong><span class="table-secondary">@record.Subtitle</span></td>
+                        <td>@record.Reference</td><td><StatusBadge Value="@record.Status" /></td>
+                        <td class="nowrap">@record.CreatedAt.ToUniversalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                        <td><a class="text-link" href="@BasePath/@Kind/@record.Id" aria-label="View @record.Title">View <span aria-hidden="true">↗</span></a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AdminRecord> Records { get; set; } = [];
+    [Parameter, EditorRequired] public string Kind { get; set; } = string.Empty;
+    [Parameter] public string Caption { get; set; } = "Platform records";
+    [Parameter] public string FirstColumn { get; set; } = "Record";
+    [Parameter] public string BasePath { get; set; } = "/admin";
+}

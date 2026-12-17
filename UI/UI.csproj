@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>DefaulterDetectionSystem.UI</RootNamespace>
+    <UserSecretsId>defaulter-detection-system</UserSecretsId>
+    <!-- Redirect without throwing NavigationException, so the debugger does not stop on normal redirects. -->
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Models/Models.csproj" /><ProjectReference Include="../Interfaces/Interfaces.csproj" /><ProjectReference Include="../Services/Services.csproj" /><ProjectReference Include="../DataAccess/DataAccess.csproj" /></ItemGroup>
+
+</Project>

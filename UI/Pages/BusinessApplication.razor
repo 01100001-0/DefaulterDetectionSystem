@@ -1,0 +1,150 @@
+@page "/business/apply"
+@inject BusinessApplicationService ApplicationService
+@inject ILogger<BusinessApplication> Logger
+
+<Seo Title="Apply for a business account" Description="Register your business to report unpaid customers and check CNIC records before giving credit. Apply online in three short steps." />
+
+<div class="apply-shell">
+    <header class="apply-bar">
+        <a class="brand" href="/account/login">Defaulter Detection</a>
+        <span class="divider" aria-hidden="true"></span>
+        <span class="title">Business application</span>
+        <span class="spacer"></span>
+        <a class="ui-btn ui-btn-ghost" href="/account/login">@(_submittedId is null ? "Cancel" : "Close")</a>
+    </header>
+
+    <div class="apply-layout">
+        <ol class="stepper" aria-label="Application steps">
+            @for (var i = 0; i < Steps.Length; i++)
+            {
+                var number = i + 1;
+                var state = _submittedId is not null || number < _step ? "done" : number == _step ? "active" : "";
+                <li class="@state" aria-current="@(number == _step && _submittedId is null ? "step" : null)">
+                    <span class="num">@(state == "done" ? "✓" : number.ToString())</span><span>@Steps[i].Name</span>
+                </li>
+            }
+        </ol>
+
+        @if (_submittedId is not null)
+        {
+            <section class="apply-form" role="status">
+                <h1>Application submitted</h1>
+                <div class="apply-done">
+                    <div>Reference <strong>@_submittedId.Value.ToString()[..8].ToUpperInvariant()</strong></div>
+                    <p>We verify the business first, then the representative. Once both are approved, an invitation to create the account is emailed to @_application.RepresentativeEmail.</p>
+                </div>
+                <div class="apply-actions"><span></span><a class="ui-btn ui-btn-primary" href="/account/login">Go to sign in</a></div>
+            </section>
+        }
+        else
+        {
+            <EditForm Model="_application" OnSubmit="NextAsync" FormName="business-application" class="apply-form">
+                <h1>@Steps[_step - 1].Name</h1>
+                <p class="lead">@Steps[_step - 1].Lead</p>
+
+                @switch (_step)
+                {
+                    case 1:
+                        <div class="apply-row">
+                            <div><label class="ui-label" for="business-name">Business name</label><InputText id="business-name" class="ui-input" maxlength="@FieldLimits.BusinessName" @bind-Value="_application.BusinessName" autocomplete="organization" /></div>
+                            <div><label class="ui-label" for="registration-number">Registration number</label><InputText id="registration-number" class="ui-input" maxlength="@FieldLimits.Registration" @bind-Value="_application.RegistrationNumber" /></div>
+                        </div>
+                        <div><label class="ui-label" for="business-email">Business email</label><InputText id="business-email" type="email" class="ui-input" @bind-Value="_application.BusinessEmail" autocomplete="email" /></div>
+                        <div class="apply-row">
+                            <div><label class="ui-label" for="business-phone">Business phone</label><PhoneInput Id="business-phone" Class="ui-input" Value="@_application.BusinessPhone" ValueChanged="v => _application.BusinessPhone = v ?? string.Empty" /></div>
+                            <div><label class="ui-label" for="city">City</label><InputText id="city" class="ui-input" maxlength="@FieldLimits.City" @bind-Value="_application.City" autocomplete="address-level2" /></div>
+                        </div>
+                        <div><label class="ui-label" for="business-address">Business address</label><InputText id="business-address" class="ui-input" maxlength="@FieldLimits.Address" @bind-Value="_application.BusinessAddress" autocomplete="street-address" /></div>
+                        break;
+
+                    case 2:
+                        <div class="apply-row">
+                            <div><label class="ui-label" for="representative-name">Full name</label><InputText id="representative-name" class="ui-input" maxlength="@FieldLimits.PersonName" @bind-Value="_application.RepresentativeName" autocomplete="name" /></div>
+                            <div><label class="ui-label" for="representative-cnic">CNIC</label><InputText id="representative-cnic" class="ui-input" @bind-Value="_application.RepresentativeCnic" placeholder="35202-1234567-1" data-format="cnic" maxlength="15" inputmode="numeric" autocomplete="off" /></div>
+                        </div>
+                        <div><label class="ui-label" for="representative-email">Email</label><InputText id="representative-email" type="email" class="ui-input" @bind-Value="_application.RepresentativeEmail" autocomplete="email" />
+                            <p class="ui-help">The account invitation is sent to this address after approval.</p></div>
+                        <div><label class="ui-label" for="representative-phone">Phone number</label><PhoneInput Id="representative-phone" Class="ui-input" Value="@_application.RepresentativePhone" ValueChanged="v => _application.RepresentativePhone = v ?? string.Empty" /></div>
+                        break;
+
+                    default:
+                        <div><span class="ui-label">Supporting documents</span>
+                            <EvidenceUpload Id="documents" FilesChanged="files => _documents = files" />
+                            <p class="ui-help">Registration proof and representative authority. 1 to 3 files, PDF, JPG or PNG, up to 2 MB each.</p></div>
+                        <label class="ui-check">
+                            <input type="checkbox" @bind="_confirmed" />
+                            <span>I am authorized to represent this business, and the information provided is accurate.</span>
+                        </label>
+                        <p class="ui-help">Your CNIC is encrypted when stored. Our verification team reviews every application before an account is created.</p>
+                        break;
+                }
+
+                @if (_errors.Count > 0)
+                {
+                    <div class="ui-alert error" role="alert"><ul>@foreach (var error in _errors) { <li>@error</li> }</ul></div>
+                }
+
+                <div class="apply-actions">
+                    @if (_step > 1)
+                    {
+                        <button type="button" class="ui-btn" @onclick="Back"><Arrow Back="true" /> Back</button>
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+                    <button type="submit" class="ui-btn ui-btn-primary" disabled="@(_busy || (_step == 3 && !_confirmed))">
+                        @(_step < 3 ? "Continue" : _busy ? "Submitting…" : "Submit application")
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly (string Name, string Lead)[] Steps =
+    [
+        ("Business details", "The registered details of your business."),
+        ("Representative", "The person authorized to act for the business. They become its administrator."),
+        ("Documents", "Upload proof so our team can verify the application.")
+    ];
+
+    private readonly BusinessApplicationInput _application = new();
+    private List<FileUpload> _documents = [];
+    private IReadOnlyList<string> _errors = [];
+    private Guid? _submittedId;
+    private int _step = 1;
+    private bool _confirmed;
+    private bool _busy;
+
+    private void Back()
+    {
+        _errors = [];
+        _step--;
+    }
+
+    private async Task NextAsync()
+    {
+        // Each step checks only its own fields; the final submit re-validates everything in the service.
+        _errors = _step switch
+        {
+            1 => BusinessApplicationService.ValidateBusiness(_application),
+            2 => BusinessApplicationService.ValidateRepresentative(_application),
+            _ => BusinessApplicationService.Validate(_application, _documents)
+        };
+        if (_errors.Count > 0) return;
+        if (_step < 3) { _step++; return; }
+        if (!_confirmed) { _errors = ["Please confirm you are authorized to represent this business."]; return; }
+
+        _busy = true;
+        try { _submittedId = await ApplicationService.SubmitAsync(_application, _documents); }
+        catch (ArgumentException ex) { _errors = [ex.Message.Split(" (Parameter")[0]]; }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Business application submission failed.");
+            _errors = ["The application could not be saved. Please try again later."];
+        }
+        finally { _busy = false; }
+    }
+}

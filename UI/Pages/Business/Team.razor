@@ -1,0 +1,43 @@
+@page "/team"
+@attribute [Authorize(Roles = ProjectRoles.BusinessPrimeAdmin)]
+@layout WorkspaceLayout
+@inject TeamService TeamService
+@inject CurrentUser Session
+
+<PageTitle>Team | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><h1>Team</h1><p>People who can work in @(View?.BusinessName ?? "your business").</p></div></div>
+<ResultNotice Result="@Result" Messages="Messages" />
+
+@if (View is null)
+{
+    <div class="admin-panel empty-state"><h2>Team unavailable</h2><p>Your business workspace could not be found.</p></div>
+}
+else
+{
+    <div class="detail-layout">
+        <div>
+            <EmployeeList Members="View.Members" />
+            <InvitationList Invitations="View.Invitations" />
+        </div>
+        <aside class="detail-aside"><InviteEmployee CanSendEmail="TeamService.CanSendEmail" /></aside>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    private TeamView? View;
+
+    private static readonly IReadOnlyDictionary<string, (bool, string)> Messages = new Dictionary<string, (bool, string)>
+    {
+        ["sent"] = (true, "Invitation sent."),
+        ["emailfailed"] = (false, "The invitation was created but the email failed. Revoke it and try again after email is fixed, or ask support to resend."),
+        ["alreadymember"] = (false, "That email already belongs to an account."),
+        ["alreadyinvited"] = (false, "That email already has a pending invitation."),
+        ["revoked"] = (true, "Invitation revoked. Its link no longer works."),
+        ["updated"] = (true, "Employee status updated."),
+        ["unchanged"] = (false, "Nothing changed. The invitation or account may already be in that state."),
+        ["invalid"] = (false, "Check the details: a display name and a valid email are required.")
+    };
+
+    protected override async Task OnInitializedAsync() => View = await TeamService.GetAsync(Session.Actor);
+}

@@ -1,0 +1,45 @@
+@page "/account/register"
+@page "/account/complete-invitation"
+@layout AuthLayout
+<PageTitle>Create your account | Defaulter Detection</PageTitle>
+
+<h1>Create your account</h1>
+<p class="auth-sub">Already have an account? <a href="/account/login">Sign in</a></p>
+
+@if (Error is not null)
+{
+    <div class="ui-alert error" role="alert">@(Error == "expired"
+        ? "This invitation is expired, revoked, or already used. Ask for a new invitation."
+        : "Check your information: your name is required and both passwords must match and have " + PasswordRules.Description + ".")</div>
+}
+
+<a class="ui-btn" href="/business/apply">Apply for a business account</a>
+<div class="auth-divider">OR</div>
+<p class="auth-note">@(HasToken ? "Invitation found. Choose your name and password." : "Enter your invitation code to create your account")</p>
+
+<form method="post" action="/api/account/complete-invitation" class="auth-form">
+    <AntiforgeryToken />
+    @if (HasToken)
+    {
+        <input type="hidden" name="Token" value="@Token" />
+    }
+    else
+    {
+        <label for="token" class="sr-only">Invitation code</label>
+        <input id="token" class="ui-input" name="Token" required minlength="64" maxlength="64" autocomplete="off" placeholder="Invitation code (from your email)" />
+    }
+    <label for="display-name" class="sr-only">Full name</label>
+    <input id="display-name" class="ui-input" name="DisplayName" required maxlength="100" autocomplete="name" placeholder="Full name" />
+    <label for="new-password" class="sr-only">Password</label>
+    <PasswordInput Id="new-password" Name="Password" Placeholder="Password" Autocomplete="new-password" />
+    <label for="confirm-password" class="sr-only">Confirm password</label>
+    <PasswordInput Id="confirm-password" Name="ConfirmPassword" Placeholder="Confirm password" Autocomplete="new-password" />
+    <p class="ui-help">@PasswordRules.Description.</p>
+    <button type="submit" class="ui-btn ui-btn-primary" style="margin-top:6px">Create account</button>
+</form>
+
+@code {
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    private bool HasToken => Token is { Length: 64 };
+}

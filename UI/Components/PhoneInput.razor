@@ -1,0 +1,36 @@
+@* Country code list + number. Works in interactive forms (Value) and in plain form posts (CodeName / NumberName). *@
+<div class="phone-input">
+    <select name="@CodeName" aria-label="Country code" @onchange="e => ChangedAsync(e.Value?.ToString(), _number)">
+        @foreach (var c in PhoneRules.Countries) { <option value="@c.Code" selected="@(c.Code == _code)" title="@c.Name">@c.Iso +@c.Code</option> }
+    </select>
+    <input id="@Id" name="@NumberName" type="tel" class="@Class" value="@_number" required="@Required" maxlength="20" data-format="phone" autocomplete="tel-national"
+           placeholder="@Placeholder" @onchange="e => ChangedAsync(_code, e.Value?.ToString())" />
+</div>
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string? CodeName { get; set; }
+    [Parameter] public string? NumberName { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Required { get; set; }
+    private string _code = PhoneRules.HomeCode;
+    private string _number = "";
+    private string? _sent;
+    private string Placeholder => PhoneRules.Countries.First(c => c.Code == _code).Example;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _sent) return;   // our own change coming back: keep what the person typed
+        (_code, _number) = PhoneRules.Split(Value);
+        _sent = Value;
+    }
+
+    private Task ChangedAsync(string? code, string? number)
+    {
+        _code = PhoneRules.Countries.Any(c => c.Code == code) ? code! : PhoneRules.HomeCode;
+        _number = number?.Trim() ?? "";
+        _sent = PhoneRules.Combine(_code, _number);
+        return ValueChanged.InvokeAsync(_sent);
+    }
+}

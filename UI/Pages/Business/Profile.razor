@@ -1,0 +1,61 @@
+@page "/business/profile"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee}")]
+@layout WorkspaceLayout
+@inject BusinessProfileService Profiles
+@inject CurrentUser Session
+
+<PageTitle>Business profile | Defaulter Detection</PageTitle>
+@if (P is not null)
+{
+    <div class="admin-page-heading"><div><div class="title-row"><h1>@P.BusinessName</h1><StatusBadge Value="Verified" ToneOverride="approved" /></div>
+        <p>Registration @P.RegistrationNumber · verified on @P.CreatedDate.ToUniversalTime().ToString("dd MMM yyyy")</p></div></div>
+    <ResultNotice Result="@Result" Messages="Messages" />
+    <div class="detail-layout">
+        <div>
+            <section class="card">
+                <h2>Business details</h2>
+                <dl class="kv two">
+                    <dt>Name</dt><dd>@P.BusinessName</dd><dt>Registration no.</dt><dd>@P.RegistrationNumber</dd>
+                    <dt>Email</dt><dd>@P.Email</dd><dt>Phone</dt><dd>@P.Phone</dd>
+                    <dt>Address</dt><dd>@P.Address</dd><dt>City</dt><dd>@P.City</dd>
+                </dl>
+            </section>
+            <div class="metric-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                <a class="metric-card" href="@(IsAdmin ? "/team" : "/business/profile")"><span>Active members</span><strong>@P.ActiveMembers</strong><small>People with access</small></a>
+                <a class="metric-card" href="/cases"><span>Cases reported</span><strong>@P.TotalCases</strong><small>All statuses</small></a>
+            </div>
+        </div>
+        <aside class="detail-aside">
+            @if (IsAdmin)
+            {
+                <section class="card">
+                    <h2>Contact details</h2>
+                    <p>Name and registration number were verified and can't be changed here.</p>
+                    <form method="post" action="/api/business/profile" class="stack-form"><AntiforgeryToken />
+                        <label>Email<input name="Email" type="email" value="@P.Email" required maxlength="254" /></label>
+                        <div class="field"><label for="profile-phone">Phone</label><PhoneInput Id="profile-phone" Value="@P.Phone" CodeName="PhoneCountry" NumberName="Phone" Required="true" /></div>
+                        <label>Address<input name="Address" value="@P.Address" required maxlength="300" /></label>
+                        <label>City<input name="City" value="@P.City" required maxlength="100" /></label>
+                        <div class="actions"><button type="submit" class="primary-button">Save changes</button></div>
+                    </form>
+                </section>
+            }
+            else
+            {
+                <section class="card"><h2>Need a change?</h2><p style="margin:0">Ask your business administrator to update the contact details.</p></section>
+            }
+        </aside>
+    </div>
+}
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    private BusinessProfile? P;
+    private bool IsAdmin => Session.Actor.Role == ProjectRoles.BusinessPrimeAdmin;
+    private static readonly IReadOnlyDictionary<string, (bool, string)> Messages = new Dictionary<string, (bool, string)>
+    {
+        ["saved"] = (true, "Contact details saved."),
+        ["invalid"] = (false, "Check the details: a valid email, a complete phone number, address and city are required."),
+        ["unchanged"] = (false, "Nothing was saved.")
+    };
+    protected override async Task OnInitializedAsync() => P = await Profiles.GetAsync(Session.Actor);
+}

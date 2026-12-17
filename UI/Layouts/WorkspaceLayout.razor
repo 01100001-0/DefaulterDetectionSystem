@@ -1,0 +1,100 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@inject NavigationManager Navigation
+<a class="skip-link" href="@(Navigation.Uri.Split('#')[0] + "#workspace-main")" data-enhance-nav="false">Skip to content</a>
+
+<header class="ws-top">
+    <div class="ws-brand">
+        <a href="/dashboard">Defaulter Detection</a>
+        <span class="divider" aria-hidden="true"></span>
+        <span class="context">@Context</span>
+    </div>
+    <div class="ws-search">
+        @if (IsBusinessUser)
+        {
+            @* Posts to the CNIC search page, so the CNIC never appears in a URL. *@
+            <form method="post" action="/search" role="search">
+                <AntiforgeryToken /><input type="hidden" name="_handler" value="cnic-search" />
+                <Icon Name="search" /><label for="top-search" class="visually-hidden">Search a CNIC</label>
+                <input id="top-search" name="Input.Cnic" placeholder="Search a CNIC for approved cases" data-format="cnic" maxlength="15" required autocomplete="off" inputmode="numeric" />
+            </form>
+        }
+        else if (Role is ProjectRoles.PlatformAdmin or ProjectRoles.SupportAgent)
+        {
+            <form method="get" action="@(Role == ProjectRoles.PlatformAdmin ? "/admin/users" : "/support/users")" role="search">
+                <Icon Name="search" /><label for="top-search" class="visually-hidden">Search accounts</label>
+                <input id="top-search" name="q" placeholder="Search accounts by name, email or ID" autocomplete="off" />
+            </form>
+        }
+    </div>
+    <div class="ws-actions">
+        <a class="icon-btn" href="/account/password" title="Change password" aria-label="Change password"><Icon Name="settings" /></a>
+        <form action="/api/account/logout" method="post"><AntiforgeryToken />
+            <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out"><Icon Name="logout" /></button>
+        </form>
+        <div class="ws-user"><span class="avatar" aria-hidden="true">@Initial</span><span>@Name</span></div>
+    </div>
+</header>
+
+<div class="ws-body">
+    <nav class="ws-nav" aria-label="Main">
+        @foreach (var item in NavItems)
+        {
+            if (item.Href is null) { <p class="nav-label">@item.Text</p> }
+            else { <NavLink href="@item.Href" Match="@(item.Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)"><Icon Name="@item.Icon" />@item.Text</NavLink> }
+        }
+    </nav>
+    <main id="workspace-main" class="workspace-main" tabindex="-1">@Body</main>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private string Role = "";
+    private string Name = "";
+    private bool IsBusinessUser => Role is ProjectRoles.BusinessPrimeAdmin or ProjectRoles.BusinessEmployee;
+    private string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
+
+    private string Context => Role switch
+    {
+        ProjectRoles.PlatformAdmin => "Platform administration",
+        ProjectRoles.BusinessPrimeAdmin or ProjectRoles.BusinessEmployee => "Business workspace",
+        ProjectRoles.SupportAgent => "Support",
+        _ => "Verification"
+    };
+
+    private sealed record Item(string Text, string? Href = null, string Icon = "", bool Exact = false);
+
+    private IEnumerable<Item> NavItems => Role switch
+    {
+        ProjectRoles.PlatformAdmin =>
+        [
+            new("Overview", "/admin", "home", true),
+            new("Review queues"), new("Application review", "/review/applications", "building"), new("Case review", "/review/cases", "check"),
+            new("People & access"), new("Internal staff", "/admin/staff", "shield"), new("All accounts", "/admin/users", "users"), new("Invitations", "/admin/invitations", "mail"),
+            new("Records"), new("Applications", "/admin/applications", "file"), new("Businesses", "/admin/businesses", "building"), new("Cases", "/admin/cases", "list"),
+            new("Activity"), new("Email status", "/admin/emails", "mail"), new("Audit history", "/admin/audit", "list")
+        ],
+        ProjectRoles.BusinessPrimeAdmin or ProjectRoles.BusinessEmployee =>
+        [
+            new("Workspace"), new("Dashboard", "/dashboard", "home", true), new("CNIC search", "/search", "search"),
+            new("Cases", "/cases", "list", true), new("Submit a case", "/cases/new", "plus"),
+            new("Business"), new("Business profile", "/business/profile", "building"),
+            .. Role == ProjectRoles.BusinessPrimeAdmin ? new Item[] { new("Team", "/team", "users") } : []
+        ],
+        ProjectRoles.BusinessVerifier => [new("Workspace"), new("Dashboard", "/dashboard", "home", true), new("Application review", "/review/applications", "building")],
+        ProjectRoles.CaseVerifier => [new("Workspace"), new("Dashboard", "/dashboard", "home", true), new("Case review", "/review/cases", "check")],
+        ProjectRoles.SupportAgent =>
+        [
+            new("Workspace"), new("Dashboard", "/dashboard", "home", true),
+            new("Look up"), new("Accounts", "/support/users", "users"), new("Invitations", "/support/invitations", "mail"), new("Email status", "/support/emails", "list")
+        ],
+        _ => [new("Workspace"), new("Dashboard", "/dashboard", "home", true)]
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        Role = user.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+        Name = user.Identity?.Name ?? "";
+    }
+}

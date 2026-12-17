@@ -1,0 +1,37 @@
+@page "/cases/new"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject NavigationManager Navigation
+@inject ILogger<SubmitCase> Logger
+
+<PageTitle>Submit case | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><p class="eyebrow">BUSINESS WORKSPACE</p><h1>Submit a case</h1><p>The case stays private until a CaseVerifier approves it.</p></div></div>
+<CaseForm Model="_model" AllowUploads="true" Errors="_errors" Busy="_busy" SubmitLabel="Submit case" OnSave="SaveAsync" />
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private async Task<Actor> GetActorAsync() => UserClaims.ToActor((await AuthState).User) ?? throw new UnauthorizedAccessException();
+
+    private readonly CaseSubmission _model = new() { PurchaseDate = DateTime.Today };
+    private IReadOnlyList<string> _errors = [];
+    private bool _busy;
+
+    private async Task SaveAsync(List<FileUpload> evidence)
+    {
+        _errors = SubmissionValidation.ValidateCase(_model).Concat(EvidenceRules.Validate(evidence, required: false)).ToList();
+        if (_errors.Count > 0) return;
+        _busy = true;
+        try
+        {
+            var id = await Cases.SubmitAsync(await GetActorAsync(), _model, evidence);
+            Navigation.NavigateTo($"/cases/{id}?result=submitted", forceLoad: true);
+        }
+        catch (ArgumentException ex) { _errors = [ex.Message.Split(" (Parameter")[0]]; }
+        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        {
+            Logger.LogError(ex, "Case submission failed.");
+            _errors = ["The case could not be saved. Please try again later."];
+        }
+        finally { _busy = false; }
+    }
+}

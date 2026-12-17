@@ -1,0 +1,14 @@
+@* Paid vs outstanding for an approved debt. *@
+<div class="money">
+    <div class="figures">
+        <span>Paid<strong>PKR @Paid.ToString("N0")</strong></span>
+        <span style="text-align:right">Outstanding<strong>PKR @((Original - Paid).ToString("N0"))</strong></span>
+    </div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent" aria-label="@Percent% paid"><span style="width:@Percent%"></span></div>
+    <small class="muted">@Percent% of PKR @Original.ToString("N0") paid</small>
+</div>
+@code {
+    [Parameter, EditorRequired] public decimal Original { get; set; }
+    [Parameter, EditorRequired] public decimal Paid { get; set; }
+    private int Percent => Original <= 0 ? 0 : (int)Math.Round(Paid * 100 / Original);
+}

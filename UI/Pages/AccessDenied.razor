@@ -1,0 +1,9 @@
+@page "/account/access-denied"
+@layout AuthLayout
+<PageTitle>Access denied | Defaulter Detection</PageTitle>
+<h1>Access denied</h1>
+<p class="auth-sub">Your account does not have access to this page.</p>
+<AuthorizeView>
+    <Authorized><a class="ui-btn" href="/dashboard">Go to your workspace</a></Authorized>
+    <NotAuthorized><a class="ui-btn" href="/account/login">Sign in</a></NotAuthorized>
+</AuthorizeView>

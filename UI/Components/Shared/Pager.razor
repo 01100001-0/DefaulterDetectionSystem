@@ -1,0 +1,14 @@
+@* Previous / Next for any paged list. Link builds the address of a page number. *@
+@if (PageCount > 1 || Page > 1)
+{
+    <nav class="pagination" aria-label="Pages">
+        @if (Page > 1) { <a class="secondary-button" rel="prev" href="@Link(Math.Min(Page - 1, PageCount))">← Previous</a> }
+        <span>Page @Page of @PageCount</span>
+        @if (Page < PageCount) { <a class="secondary-button" rel="next" href="@Link(Page + 1)">Next →</a> }
+    </nav>
+}
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int PageCount { get; set; }
+    [Parameter, EditorRequired] public Func<int, string> Link { get; set; } = _ => "";
+}

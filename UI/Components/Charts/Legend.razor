@@ -1,0 +1,6 @@
+<ul class="legend">
+    @foreach (var s in Segments) { <li><i style="background:@s.Color"></i>@s.Label: <b>@s.Value</b></li> }
+</ul>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DonutChart.Segment> Segments { get; set; } = [];
+}

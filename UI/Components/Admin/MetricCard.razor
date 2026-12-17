@@ -1,0 +1,7 @@
+<a class="metric-card" href="@Href"><span>@Label</span><strong>@Value</strong><small>@Note</small></a>
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public int Value { get; set; }
+    [Parameter] public string Note { get; set; } = "";
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+}

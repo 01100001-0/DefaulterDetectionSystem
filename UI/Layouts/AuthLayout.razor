@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@* Split screen: form on the left, artwork on the right (photo: wwwroot/images/auth-side.webp). *@
+<div class="auth-shell">
+    <main class="auth-main">
+        <div class="auth-card">
+            <a class="auth-brand" href="/account/login">Defaulter Detection</a>
+            @Body
+        </div>
+    </main>
+    <aside class="auth-visual" aria-hidden="true">
+        <div>
+            <h2>Verified records. Confident credit decisions.</h2>
+            <p>Businesses share approved cases, so you know before you lend.</p>
+        </div>
+    </aside>
+</div>

@@ -1,0 +1,201 @@
+@page "/admin/{Kind}"
+@page "/admin/{Kind}/{Id:guid}"
+@page "/support/{Kind}"
+@page "/support/{Kind}/{Id:guid}"
+@attribute [Authorize(Roles = $"{ProjectRoles.PlatformAdmin},{ProjectRoles.SupportAgent}")]
+@layout WorkspaceLayout
+@inject AdminRecordsService Service
+@inject CurrentUser Session
+@inject ILogger<Records> Logger
+@inject NavigationManager Navigation
+
+<PageTitle>@Title | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><p class="eyebrow">PLATFORM RECORDS</p><h1>@Title</h1><p>@Description</p></div><a class="secondary-button" href="@(IsAdmin ? "/admin" : "/dashboard")">Back to overview</a></div>
+@if (Notice is not null)
+{
+    <div class="notice @(Success ? "notice-success" : "notice-error")" role="@(Success ? "status" : "alert")">@Notice</div>
+}
+@if (LoadError is not null)
+{
+    <div class="notice notice-error" role="alert">@LoadError</div>
+}
+else if (Id is not null)
+{
+    <a href="@Base/@Kind" class="text-link admin-back-link">← Back to @Title.ToLowerInvariant()</a>
+    @if (Detail is null)
+    {
+        <div class="admin-panel empty-state"><h2>Record not found</h2><p>This record may no longer exist. Return to the list and try again.</p></div>
+    }
+    else
+    {
+        <div class="detail-layout"><div>
+        <section class="admin-panel detail-panel">
+            <div class="panel-heading"><div><h2>@Detail.Title</h2><p>@Detail.Subtitle</p></div><StatusBadge Value="@Detail.Status" /></div>
+            <dl class="record-details"><div><dt>Record ID</dt><dd>@Detail.Id</dd></div><div><dt>Created (UTC)</dt><dd>@Detail.CreatedAt.ToUniversalTime().ToString("dd MMM yyyy, HH:mm")</dd></div>
+                @foreach (var field in Detail.Fields)
+                {
+                    <div><dt>@field.Label</dt><dd>
+                        @if (field.Label.StartsWith("Evidence / ", StringComparison.Ordinal) && Guid.TryParse(field.Value, out var evidenceId))
+                        { if (IsAdmin) { <a class="text-link" href="/api/admin/evidence/@evidenceId">Download evidence</a> } }
+                        else if (field.Label == "Application ID" && Guid.TryParse(field.Value, out var applicationId))
+                        { <a class="text-link" href="@Base/applications/@applicationId">@applicationId</a> }
+                        else if (field.Label == "Invitation ID" && Guid.TryParse(field.Value, out var invitationId))
+                        { <a class="text-link" href="@Base/invitations/@invitationId">@invitationId</a> }
+                        else { @(string.IsNullOrWhiteSpace(field.Value) ? "—" : field.Value) }
+                    </dd></div>
+                }
+            </dl>
+        </section>
+        </div><aside class="detail-aside">
+        @if (Kind is "staff" or "users") { <SignInLock Account="Detail" Kind="@Kind" IsSelf="@(Detail.Id == Session.Actor.UserId)" CanLock="@(IsAdmin || Detail.Reference != ProjectRoles.PlatformAdmin)" /> }
+        @if (IsAdmin && Kind is "staff" or "users")
+        {
+            @if (Detail.Id == Session.Actor.UserId)
+            {
+                <div class="notice">You are viewing your own account. Self-deactivation is blocked.</div>
+            }
+            else
+            {
+                <section class="admin-panel action-panel"><h2>Account access</h2><p>Deactivation blocks sign in and invalidates existing sessions. Saved records remain available.</p>
+                    <details class="confirm-action"><summary>@(Detail.Status != "Inactive" ? "Deactivate this account" : "Activate this account")</summary>
+                        <form method="post" action="/api/admin/accounts/status"><AntiforgeryToken />
+                            <input type="hidden" name="userId" value="@Detail.Id" /><input type="hidden" name="isActive" value="@(Detail.Status != "Inactive" ? "false" : "true")" />
+                            <input type="hidden" name="kind" value="@Kind" /><p>Confirm the access change for <strong>@Detail.Title</strong> (@Detail.Subtitle).</p>
+                            <button type="submit" class="@(Detail.Status != "Inactive" ? "danger-button" : "primary-button")">Confirm @(Detail.Status != "Inactive" ? "deactivation" : "activation")</button>
+                        </form>
+                    </details>
+                </section>
+                @if (IsStaffRole(Detail.Reference))
+                {
+                    <section class="admin-panel action-panel"><h2>Reset password</h2><p>Set a temporary password and share it privately. The staff member is signed out everywhere and any lockout is cleared.</p>
+                        <details class="confirm-action"><summary>Reset this staff member's password</summary>
+                            <form method="post" action="/api/admin/staff/password" class="admin-form" style="padding:0"><AntiforgeryToken />
+                                <input type="hidden" name="userId" value="@Detail.Id" /><input type="hidden" name="kind" value="@Kind" />
+                                <div><label for="reset-password">New password</label><input id="reset-password" name="password" type="password" required minlength="8" maxlength="128" pattern="@PasswordRules.HtmlPattern" title="@PasswordRules.Description" autocomplete="new-password" /></div>
+                                <div><label for="reset-confirm">Confirm password</label><input id="reset-confirm" name="confirmPassword" type="password" required minlength="8" maxlength="128" pattern="@PasswordRules.HtmlPattern" title="@PasswordRules.Description" autocomplete="new-password" /></div>
+                                <div class="form-actions"><button type="submit" class="primary-button">Reset password</button></div>
+                            </form>
+                        </details>
+                    </section>
+                }
+            }
+        }
+        @if (IsAdmin && Kind == "businesses")
+        {
+            <section class="admin-panel action-panel"><h2>Business access</h2><p>Suspending signs out every user of this business and blocks sign-in, invitations, case submission and search until it is reactivated. Records are kept.</p>
+                <details class="confirm-action"><summary>@(Detail.Status == "Active" ? "Suspend this business" : "Reactivate this business")</summary>
+                    <form method="post" action="/api/admin/businesses/status"><AntiforgeryToken />
+                        <input type="hidden" name="id" value="@Detail.Id" /><input type="hidden" name="isActive" value="@(Detail.Status == "Active" ? "false" : "true")" />
+                        <button type="submit" class="@(Detail.Status == "Active" ? "danger-button" : "primary-button")">Confirm @(Detail.Status == "Active" ? "suspension" : "reactivation")</button>
+                    </form>
+                </details>
+            </section>
+        }
+        @if (IsAdmin && Kind == "invitations" && Detail.Status == "Pending")
+        {
+            <section class="admin-panel action-panel"><h2>Invitation access</h2><p>A revoked invitation cannot create an account.</p><details class="confirm-action"><summary>Revoke this invitation</summary>
+                <form method="post" action="/api/admin/invitations/revoke"><AntiforgeryToken /><input type="hidden" name="id" value="@Detail.Id" /><p>Confirm revocation for <strong>@Detail.Subtitle</strong>.</p><button type="submit" class="danger-button">Confirm revocation</button></form>
+            </details></section>
+        }
+        @if (Kind is "applications" or "cases")
+        {
+            <div class="notice">This is an administrative record view. Approval and rejection belong to the assigned verifier.</div>
+        }
+        @if (Kind == "invitations" && Detail.Status is "Pending" or "Expired")
+        {
+            <section class="admin-panel action-panel"><h2>Send a replacement invitation</h2><p>The replacement link lasts 48 hours. Sending it invalidates the previous link.</p>
+                <details class="confirm-action"><summary>Resend to @Detail.Subtitle</summary><form method="post" action="@(IsAdmin ? "/api/admin/invitations/resend" : "/api/support/invitations/resend")"><AntiforgeryToken /><input type="hidden" name="id" value="@Detail.Id" /><p>Send a fresh account invitation to this email address.</p><button class="primary-button" type="submit">Send replacement invitation</button></form></details>
+            </section>
+        }
+        @if (IsAdmin && Kind != "audit")
+        {
+            <a class="text-link" href="/admin/audit?q=@Detail.Id">View audit entries →</a>
+        }
+        @if (IsAdmin && Kind == "businesses")
+        {
+            <div class="related-links" style="flex-direction:column;align-items:stretch"><a class="secondary-button" href="/admin/users?q=@Detail.Id">Business accounts</a><a class="secondary-button" href="/admin/cases?q=@Detail.Id">Business cases</a><a class="secondary-button" href="/admin/invitations?q=@Detail.Id">Business invitations</a></div>
+        }
+        </aside></div>
+    }
+}
+else if (Page is not null)
+{
+    <section class="admin-panel">
+        <form method="get" action="@Base/@Kind" class="filter-form" role="search">
+            <div class="search-field"><label for="record-search">Search @Title.ToLowerInvariant()</label><input id="record-search" name="q" value="@Query" maxlength="150" placeholder="Name, email, reference, or ID" /></div>
+            <div><label for="record-status">Status</label><select id="record-status" name="status">
+                <option value="">All statuses</option>
+                @foreach (var value in StatusOptions) { <option value="@value" selected="@(Status == value)">@value</option> }
+            </select></div>
+            <button class="primary-button" type="submit">Apply filters</button><a class="text-link reset-link" href="@Base/@Kind">Clear</a>
+        </form>
+        <div class="results-heading" role="status"><span><strong>@Page.Total</strong> @(Page.Total == 1 ? "record" : "records")</span><span>Page @Page.Page · newest first</span></div>
+        <RecordTable Records="Page.Items" Kind="@Kind" BasePath="@Base" Caption="@Title" FirstColumn="@(Kind == "audit" ? "Action" : "Record")" />
+        <Pager Page="Page.Page" PageCount="Page.PageCount" Link="PageLink" />
+    </section>
+    @if (IsAdmin && Kind == "staff") { <StaffForm /> }
+    @if (Kind == "emails") { <div class="notice">Delivery status records the mail server's acceptance or failure. A sent message may still be filtered by the recipient's mail provider.</div> }
+}
+@code {
+    [Parameter] public string Kind { get; set; } = string.Empty;
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageNumber { get; set; }
+    [SupplyParameterFromQuery(Name = "result")] public string? Result { get; set; }
+    [CascadingParameter] private HttpContext Http { get; set; } = default!;
+    private PagedResult<AdminRecord>? Page;
+    private AdminRecord? Detail;
+    private string? LoadError;
+    private bool IsAdmin => Session.Actor.Role == ProjectRoles.PlatformAdmin;
+    private string Base => IsAdmin ? "/admin" : "/support";
+    private static bool IsStaffRole(string role) => role is ProjectRoles.PlatformAdmin or ProjectRoles.BusinessVerifier or ProjectRoles.CaseVerifier or ProjectRoles.SupportAgent;
+    private bool Success => Result is "created" or "updated" or "revoked" or "sent" or "password" or "locked" or "unlocked";
+    private string? Notice => Result switch
+    {
+        "created" => "Staff account created. The staff member can now sign in.",
+        "updated" => "Access updated.", "revoked" => "Invitation revoked.",
+        "locked" => "Account locked for 24 hours. The person was signed out everywhere and cannot sign in until you unlock it.",
+        "unlocked" => "Account unlocked. The person can sign in again now.",
+        "password" => "Password reset. Share the new password privately; the staff member has been signed out.",
+        "password-invalid" => "Both entries must match and have " + PasswordRules.Description + ". Nothing was changed.",
+        "sent" => "Replacement invitation accepted by the mail server. The previous link is invalid.",
+        "delivery-failed" => "The previous link was replaced, but email delivery failed. Check email status before resending.",
+        "email-configuration" => "Email delivery has not been set up. The invitation was not changed.",
+        "duplicate" => "An account with this email already exists.",
+        "invalid" => "Check all fields, select a staff role, and enter matching passwords with " + PasswordRules.Description + ". Nothing was saved.",
+        "unchanged" => "Nothing changed. The record may have changed already, or this action is blocked to protect account access.",
+        "unavailable" => "The action could not be confirmed. Refresh the record before trying again.", _ => null
+    };
+    private string Title => Kind switch { "staff" => "Internal staff", "users" => IsAdmin ? "All accounts" : "Accounts", "applications" => "Business applications", "businesses" => "Businesses", "cases" => "Case records", "invitations" => "Invitations", "emails" => "Email status", "audit" => "Audit history", _ => "Platform records" };
+    private string Description => Kind switch
+    {
+        "staff" => "Manage the people who verify records and support the platform.", "users" => IsAdmin ? "Inspect staff and business accounts, and control account access." : "Look up staff and business accounts. Open one to lock or unlock its sign-in.",
+        "applications" => "Follow the separate business and representative review stages.", "businesses" => "Inspect approved business workspaces and contact information.",
+        "cases" => "Inspect submitted facts, evidence, and recorded decisions.", "invitations" => IsAdmin ? "Track account invitations and revoke unused, valid links." : "Track account invitations and send replacement links.",
+        "emails" => "Inspect saved notification delivery attempts.", "audit" => "Read the history of saved platform actions. Entries are read-only.", _ => "Browse saved platform records."
+    };
+    private string[] StatusOptions => Kind switch { "staff" => ["Active", "Locked", "Inactive"], "users" => ["Active", "Locked", "Suspended", "Inactive"], "businesses" => ["Active", "Inactive"], "applications" or "cases" => ["Pending", "Approved", "Rejected"], "invitations" => ["Pending", "Used", "Expired", "Revoked"], "emails" => ["Pending", "Sent", "Failed"], _ => ["Recorded"] };
+    private string PageLink(int page) => $"{Base}/{Kind}?q={Uri.EscapeDataString(Query ?? "")}&status={Uri.EscapeDataString(Status ?? "")}&page={page}";
+    protected override async Task OnParametersSetAsync()
+    {
+        Page = null; Detail = null; LoadError = null;
+        if (!AdminRecordsService.CanView(Session.Actor.Role, Kind)) { Http.Response.StatusCode = StatusCodes.Status404NotFound; LoadError = "This record category is not available for your role."; return; }
+        if (!Navigation.Uri.Contains(Base + "/", StringComparison.OrdinalIgnoreCase)) { Navigation.NavigateTo($"{Base}/{Kind}" + (Id is null ? "" : $"/{Id}")); return; }
+        try
+        {
+            if (Id is not null) Detail = await Service.GetDetailAsync(Session.Actor, Kind, Id.Value);
+            else Page = await Service.GetPageAsync(Session.Actor, Kind, Query, Status, PagedResult<AdminRecord>.ParsePage(PageNumber));
+        }
+        catch (ArgumentException) { Http.Response.StatusCode = StatusCodes.Status400BadRequest; LoadError = "Use a search of 150 characters or fewer and a valid page number."; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogError(exception, "Admin records could not load for {Kind}", Kind);
+            LoadError = "Records could not be loaded. Please try again shortly.";
+            Http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            return;
+        }
+        if (Id is not null && Detail is null) Http.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
+}
+

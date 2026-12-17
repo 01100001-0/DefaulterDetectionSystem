@@ -1,0 +1,58 @@
+@page "/cases/{Id:guid}/edit"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject NavigationManager Navigation
+
+<PageTitle>Edit case | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><p class="eyebrow">BUSINESS WORKSPACE</p><h1>Edit pending case</h1><p>Facts and evidence can change only until the case is reviewed. A case can hold up to three files.</p></div></div>
+@if (_model is null)
+{
+    <div class="admin-panel empty-state"><h2>This case cannot be edited</h2><p>Only a pending case can be edited, by its submitter or the business administrator.</p><a class="text-link" href="/cases/@Id">Back to the case</a></div>
+}
+else
+{
+    <CaseForm Model="_model" AllowUploads="true" ExistingEvidence="_existing" RemovedEvidence="_removed" Errors="_errors" Busy="_busy" SubmitLabel="Save changes" CancelHref="@($"/cases/{Id}")" OnSave="SaveAsync" />
+}
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private async Task<Actor> GetActorAsync() => UserClaims.ToActor((await AuthState).User) ?? throw new UnauthorizedAccessException();
+
+    [Parameter] public Guid Id { get; set; }
+    private CaseSubmission? _model;
+    private long _version;
+    private IReadOnlyList<DocumentInfo> _existing = [];
+    private readonly HashSet<Guid> _removed = [];
+    private IReadOnlyList<string> _errors = [];
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = await GetActorAsync();
+        try
+        {
+            var detail = await Cases.GetDetailAsync(actor, Id);
+            _model = detail is not null && CaseService.CanEdit(actor, detail) ? detail.ToSubmission() : null;
+            _existing = detail?.Evidence ?? [];
+            _version = detail?.Version ?? 0;
+        }
+        catch (UnauthorizedAccessException) { _model = null; }
+    }
+
+    private async Task SaveAsync(List<FileUpload> added)
+    {
+        _errors = SubmissionValidation.ValidateCase(_model!).Concat(EvidenceRules.Validate(added, required: false)).ToList();
+        if (_existing.Count - _removed.Count + added.Count > EvidenceRules.MaximumFiles)
+            _errors = [.. _errors, $"A case can hold at most {EvidenceRules.MaximumFiles} files. Remove one before adding another."];
+        if (_errors.Count > 0) return;
+        _busy = true;
+        try
+        {
+            if (await Cases.UpdatePendingAsync(await GetActorAsync(), Id, _model!, _removed.ToList(), added, _version))
+                Navigation.NavigateTo($"/cases/{Id}?result=saved", forceLoad: true);
+            else _errors = ["This case was reviewed or changed by someone else after you opened it. Reload the page to see the latest version."];
+        }
+        catch (ArgumentException ex) { _errors = [ex.Message.Split(" (Parameter")[0]]; }
+        finally { _busy = false; }
+    }
+}

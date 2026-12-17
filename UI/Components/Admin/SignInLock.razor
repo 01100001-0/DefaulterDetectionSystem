@@ -1,0 +1,32 @@
+@* Shows on every account: can this person sign in, and the one lock / unlock action that fits. *@
+<section class="admin-panel action-panel">
+    <h2>Sign-in</h2>
+    @if (Account.Status == "Locked")
+    {
+        <p><strong>Locked</strong> until @Field("Locked until (UTC)") UTC. The lock ends by itself at that time, or unlock it now.</p>
+        <form method="post" action="/api/accounts/unlock"><AntiforgeryToken /><input type="hidden" name="userId" value="@Account.Id" /><input type="hidden" name="kind" value="@Kind" />
+            <button type="submit" class="primary-button">Unlock now</button></form>
+    }
+    else if (Account.Status == "Active")
+    {
+        <p><strong>Not locked.</strong> @Attempts of 5 wrong passwords in a row. After 5, the account locks for 15 minutes and an Unlock button appears here.</p>
+        @if (CanLock && !IsSelf)
+        {
+            <details class="confirm-action"><summary>Lock this account</summary>
+                <form method="post" action="/api/accounts/lock"><AntiforgeryToken /><input type="hidden" name="userId" value="@Account.Id" /><input type="hidden" name="kind" value="@Kind" />
+                    <p>Use this when an account may be stolen. <strong>@Account.Title</strong> is signed out everywhere and cannot sign in for 24 hours.</p>
+                    <button type="submit" class="danger-button">Lock for 24 hours</button></form>
+            </details>
+        }
+    }
+    else if (Account.Status == "Suspended") { <p><strong>Blocked.</strong> The whole business is suspended. An administrator can reactivate the business.</p> }
+    else { <p><strong>Blocked.</strong> This account was deactivated. Only an administrator, or the business owner for an employee, can activate it.</p> }
+</section>
+@code {
+    [Parameter, EditorRequired] public AdminRecord Account { get; set; } = new();
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+    [Parameter] public bool IsSelf { get; set; }
+    [Parameter] public bool CanLock { get; set; }
+    private string Attempts => Field("Wrong passwords in a row");
+    private string Field(string label) => Account.Fields.FirstOrDefault(f => f.Label == label)?.Value ?? "0";
+}

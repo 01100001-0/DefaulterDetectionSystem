@@ -1,0 +1,15 @@
+# Build output and editor files
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+publish/
+
+# Private: never commit
+TestAccounts.txt
+App_Data/
+.env
+secrets.json
+appsettings.*.local.json
+*.dump

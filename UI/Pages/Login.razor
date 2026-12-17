@@ -1,0 +1,54 @@
+@page "/account/login"
+@layout AuthLayout
+@inject NavigationManager Navigation
+<Seo Title="Sign in" Description="Sign in to Defaulter Detection to report and verify customer payment defaults, or apply for a business account." />
+
+<h1>Sign in</h1>
+<p class="auth-sub">Don't have an account? <a href="/business/apply">Apply for a business account</a></p>
+
+@if (Error is not null)
+{
+    <div class="ui-alert error" role="alert">Sign in failed. Check your email and password, or try again in a few minutes.</div>
+}
+@if (Reset is not null)
+{
+    <div class="ui-alert success" role="status">Password changed. Sign in with your new password.</div>
+}
+@if (Registered is not null)
+{
+    <div class="ui-alert success" role="status">Your account is ready. You can now sign in.</div>
+}
+
+<a class="ui-btn" href="/account/register">
+    <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+    Complete an invitation
+</a>
+<div class="auth-divider">OR</div>
+<p class="auth-note">Enter your email below to sign in</p>
+
+<form method="post" action="/api/account/login" class="auth-form">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    <label for="email" class="sr-only">Email</label>
+    <input id="email" class="ui-input" name="Email" type="email" required maxlength="254" autocomplete="username" placeholder="name@example.com" />
+    <label for="password" class="sr-only">Password</label>
+    <PasswordInput Id="password" Name="Password" Placeholder="Password" />
+    <div style="display:flex;justify-content:space-between;align-items:center"><label class="ui-check" style="margin:4px 0 6px"><input name="RememberMe" type="checkbox" value="true" /> Remember me</label><a class="auth-link" href="/account/forgot-password">Forgot password?</a></div>
+    <button type="submit" class="ui-btn ui-btn-primary">Sign in</button>
+</form>
+<p class="auth-note" style="margin-top:18px">Want to check someone? <a href="/lookup">Check a CNIC or phone number</a></p>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Registered { get; set; }
+    [SupplyParameterFromQuery] public string? Reset { get; set; }
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        if (user.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo(DefaulterDetectionSystem.UI.Controllers.AccountController.HomeFor(user.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? ""));
+    }
+}

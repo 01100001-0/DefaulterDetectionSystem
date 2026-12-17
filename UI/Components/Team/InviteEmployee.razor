@@ -1,0 +1,14 @@
+@* Side card on the Team page. Posts to the API so permissions are re-checked per request. *@
+<section class="card">
+    <h2>Invite an employee</h2>
+    <p>They get a 48-hour link by email and can search CNICs and submit cases for this business.</p>
+    @if (!CanSendEmail) { <div class="ui-alert error" role="alert" style="margin-bottom:12px">Email delivery is not configured, so invitations cannot be sent yet.</div> }
+    <form method="post" action="/api/team/invitations" class="stack-form"><AntiforgeryToken />
+        <label>Display name<input name="DisplayName" required maxlength="100" autocomplete="off" /></label>
+        <label>Email<input name="Email" type="email" required maxlength="@EmailRules.MaximumLength" autocomplete="off" /></label>
+        <div class="actions"><button type="submit" class="primary-button" disabled="@(!CanSendEmail)">Send invitation</button></div>
+    </form>
+</section>
+@code {
+    [Parameter] public bool CanSendEmail { get; set; }
+}

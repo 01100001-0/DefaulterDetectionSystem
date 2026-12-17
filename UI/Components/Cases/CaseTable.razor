@@ -1,0 +1,28 @@
+@* Case rows for the business list and the CaseVerifier queue. *@
+@if (Cases.Count == 0)
+{
+    <div class="admin-panel empty-state"><h2>@EmptyTitle</h2><p>@EmptyText</p></div>
+}
+else
+{
+    <section class="admin-panel">
+        <table class="records-table">
+            <caption class="visually-hidden">Cases</caption>
+            <thead><tr><th>Person</th>@if (ShowBusiness) { <th>Business</th> }<th>Product</th><th>Invoice</th><th>Amount</th><th>Submitted by</th><th>Status</th><th>Payment</th><th>Submitted (UTC)</th></tr></thead>
+            <tbody>
+                @foreach (var c in Cases)
+                {
+                    <tr><td><a class="text-link" href="/cases/@c.CaseId">@c.PersonName</a></td>@if (ShowBusiness) { <td>@c.BusinessName</td> }
+                        <td>@c.ProductName</td><td>@c.InvoiceReference</td><td>@c.OriginalAmount.ToString("N2")</td><td>@c.SubmittedBy</td>
+                        <td><StatusBadge Value="@c.Status.ToString()" /></td><td>@if (c.Status == ReviewStatus.Approved) { <StatusBadge Value="@StatusBadge.SettlementLabel(c.SettlementStatus)" ToneOverride="@StatusBadge.SettlementTone(c.SettlementStatus)" /> } else { <span>—</span> }</td><td>@c.CreatedDate.ToUniversalTime().ToString("dd MMM yyyy")</td></tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BusinessCaseSummary> Cases { get; set; } = [];
+    [Parameter] public bool ShowBusiness { get; set; }
+    [Parameter] public string EmptyTitle { get; set; } = "No cases yet";
+    [Parameter] public string EmptyText { get; set; } = "";
+}

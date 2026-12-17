@@ -1,0 +1,27 @@
+@* Child of Team page: members of the business, with activate/deactivate for employees. *@
+<section class="admin-panel">
+    <div class="panel-heading"><div><h2>Team members</h2><p>Deactivated employees cannot sign in; their saved cases remain.</p></div></div>
+    <table class="records-table">
+        <caption class="visually-hidden">Team members</caption>
+        <thead><tr><th>Person</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var member in Members)
+            {
+                <tr><td>@member.DisplayName<small class="cell-note">@member.Email</small></td><td>@member.RoleName</td>
+                    <td><StatusBadge Value="@(member.IsActive ? "Active" : "Inactive")" /></td>
+                    <td>
+                        @if (member.RoleName == ProjectRoles.BusinessEmployee)
+                        {
+                            <form method="post" action="/api/team/members/status"><AntiforgeryToken />
+                                <input type="hidden" name="userId" value="@member.UserId" /><input type="hidden" name="isActive" value="@(!member.IsActive)" />
+                                <button type="submit" class="@(member.IsActive ? "danger-button" : "secondary-button")" style="height:28px">@(member.IsActive ? "Deactivate" : "Activate")</button>
+                            </form>
+                        }
+                    </td></tr>
+            }
+        </tbody>
+    </table>
+</section>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AccountOverview> Members { get; set; } = [];
+}

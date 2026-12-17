@@ -1,0 +1,36 @@
+@page "/cases"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<PageTitle>Cases | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><h1>Cases</h1><p>All cases reported by your business. Pending and rejected cases are visible only to your business and verification staff.</p></div>
+    <a class="primary-button" href="/cases/new">Submit a case</a></div>
+<ResultNotice Result="@Result" Messages="CaseMessages.All" />
+<div class="table-toolbar">
+    <nav class="segmented" aria-label="Filter cases">
+        <a href="/cases" class="@(Filter is null ? "active" : "")">All <span class="muted">@Stats.Total</span></a>
+        @foreach (var (s, count) in Counts)
+        {
+            <a href="/cases?status=@s" class="@(Filter == s ? "active" : "")">@s <span class="muted">@count</span></a>
+        }
+    </nav>
+</div>
+<CaseTable Cases="List.Items" EmptyText="Submitted cases appear here." />
+<Pager Page="List.Page" PageCount="List.PageCount" Link="@(p => $"/cases?page={p}" + (Filter is null ? "" : $"&status={Filter}"))" />
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    [SupplyParameterFromQuery] public string? Status { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQuery { get; set; }
+    private PagedResult<BusinessCaseSummary> List = new();
+    private BusinessCaseStats Stats = new();
+    private ReviewStatus? Filter => Enum.TryParse<ReviewStatus>(Status, out var s) && Enum.IsDefined(s) ? s : null;
+    private (ReviewStatus, int)[] Counts => [(ReviewStatus.Pending, Stats.Pending), (ReviewStatus.Approved, Stats.Approved), (ReviewStatus.Rejected, Stats.Rejected)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Stats = await Cases.GetBusinessStatsAsync(Session.Actor);
+        List = await Cases.GetBusinessCasesAsync(Session.Actor, Filter, PagedResult<BusinessCaseSummary>.ParsePage(PageQuery));
+    }
+}

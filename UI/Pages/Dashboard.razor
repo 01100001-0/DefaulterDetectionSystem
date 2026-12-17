@@ -1,0 +1,102 @@
+@page "/dashboard"
+@attribute [Authorize]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<PageTitle>Dashboard | Defaulter Detection</PageTitle>
+@if (Role == ProjectRoles.PlatformAdmin)
+{
+    <AdminOverviewPanel />
+}
+else if (IsBusinessUser)
+{
+    <div class="admin-page-heading">
+        <div><h1>Dashboard</h1><p>Your business's cases at a glance.</p></div>
+        <div class="heading-actions"><a class="secondary-button" href="/search">CNIC search</a><a class="primary-button" href="/cases/new">Submit a case</a></div>
+    </div>
+
+    <div class="dash-cards">
+        <section class="dash-card" aria-labelledby="status-h">
+            <header><h2 id="status-h">Case status</h2><small>All time</small></header>
+            <p class="kpi-label">Total cases</p>
+            <div class="kpi">@Stats.Total</div>
+            <div class="kpi-note">@Stats.Approved visible in CNIC search</div>
+            <div class="chart-row"><DonutChart Segments="StatusSegments" Size="104" /><Legend Segments="StatusSegments" /></div>
+        </section>
+
+        <section class="dash-card" aria-labelledby="month-h">
+            <header><h2 id="month-h">Submitted</h2><small>Last 6 months</small></header>
+            <p class="kpi-label">This month</p>
+            <div class="kpi">@MonthlyBars[^1].Value</div>
+            <BarChart Bars="MonthlyBars" />
+        </section>
+
+        <section class="dash-card" aria-labelledby="actions-h">
+            <header><h2 id="actions-h">Quick actions</h2></header>
+            <ul class="list-rows">
+                <li><div><strong>CNIC search</strong><small>Check approved cases before extending credit</small></div><a class="text-link" href="/search">Search</a></li>
+                <li><div><strong>Submit a case</strong><small>Report an unpaid obligation with evidence</small></div><a class="text-link" href="/cases/new">Create</a></li>
+                @if (Role == ProjectRoles.BusinessPrimeAdmin)
+                {
+                    <li><div><strong>Team</strong><small>Invite and manage employees</small></div><a class="text-link" href="/team">Manage</a></li>
+                }
+            </ul>
+        </section>
+    </div>
+
+    <div class="table-toolbar">
+        <nav class="segmented" aria-label="Filter cases">
+            <a href="/dashboard" class="@(Filter is null ? "active" : "")">All</a>
+            @foreach (var s in Enum.GetValues<ReviewStatus>())
+            {
+                <a href="/dashboard?status=@s" class="@(Filter == s ? "active" : "")">@s</a>
+            }
+        </nav>
+        <a class="text-link" href="/cases">View all</a>
+    </div>
+    <CaseTable Cases="Recent" EmptyText="Cases your business submits appear here." />
+}
+else if (Role == ProjectRoles.SupportAgent)
+{
+    <SupportDashboard />
+}
+else
+{
+    <ReviewerDashboard Role="@Role" />
+}
+@code {
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusQuery { get; set; }
+    private string Role = "";
+    private bool IsBusinessUser => Role is ProjectRoles.BusinessPrimeAdmin or ProjectRoles.BusinessEmployee;
+    private BusinessCaseStats Stats = new();
+    private IReadOnlyList<BusinessCaseSummary> Recent = [];
+    private ReviewStatus? Filter => Enum.TryParse<ReviewStatus>(StatusQuery, out var s) && Enum.IsDefined(s) ? s : null;
+
+    private IReadOnlyList<DonutChart.Segment> StatusSegments =>
+    [
+        new("Pending", Stats.Pending, "var(--c-pending)"),
+        new("Approved", Stats.Approved, "var(--c-approved)"),
+        new("Rejected", Stats.Rejected, "var(--c-rejected)")
+    ];
+
+    private IReadOnlyList<BarChart.Bar> MonthlyBars
+    {
+        get
+        {
+            var thisMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+            return Enumerable.Range(0, 6).Select(i => thisMonth.AddMonths(i - 5))
+                .Select(m => new BarChart.Bar(m.ToString("MMM"), Stats.Months.FirstOrDefault(c => c.Year == m.Year && c.Month == m.Month)?.Count ?? 0))
+                .ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Role = Session.Actor.Role;
+        if (!IsBusinessUser) return;
+        // The database counts; only one page of rows is loaded and LINQ takes the newest eight.
+        Stats = await Cases.GetBusinessStatsAsync(Session.Actor);
+        Recent = (await Cases.GetBusinessCasesAsync(Session.Actor, Filter)).Items.Take(8).ToList();
+    }
+}

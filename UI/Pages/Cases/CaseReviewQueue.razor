@@ -1,0 +1,17 @@
+@page "/review/cases"
+@attribute [Authorize(Roles = $"{ProjectRoles.CaseVerifier},{ProjectRoles.PlatformAdmin}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<PageTitle>Case review queue | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><p class="eyebrow">VERIFICATION</p><h1>Case review queue</h1><p>Pending cases, oldest first. Open a case to check its evidence and decide.</p></div></div>
+<ResultNotice Result="@Result" Messages="CaseMessages.All" />
+<CaseTable Cases="Queue.Items" ShowBusiness="true" EmptyTitle="Nothing to review" EmptyText="Newly submitted cases appear here." />
+<Pager Page="Queue.Page" PageCount="Queue.PageCount" Link="@(p => $"/review/cases?page={p}")" />
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQuery { get; set; }
+    private PagedResult<BusinessCaseSummary> Queue = new();
+    protected override async Task OnInitializedAsync() => Queue = await Cases.GetReviewQueueAsync(Session.Actor, PagedResult<BusinessCaseSummary>.ParsePage(PageQuery));
+}

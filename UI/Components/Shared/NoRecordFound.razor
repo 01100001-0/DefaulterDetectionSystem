@@ -1,0 +1,10 @@
+@* A record search that worked but matched nothing. *@
+<section class="admin-panel no-record" role="status">
+    <div class="empty-icon"><Icon Name="search" /></div>
+    <h2>@Title</h2>
+    <p>@ChildContent</p>
+</section>
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

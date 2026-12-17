@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Models/Models.csproj" />
+  <Project Path="Interfaces/Interfaces.csproj" />
+  <Project Path="Services/Services.csproj" />
+  <Project Path="DataAccess/DataAccess.csproj" />
+  <Project Path="UI/UI.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>

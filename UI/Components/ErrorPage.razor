@@ -1,0 +1,31 @@
+@using DefaulterDetectionSystem.UI.Middleware
+@* A complete page on its own: it must still work when the database or a layout is the thing that failed. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@Message.Title | Defaulter Detection</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/css/theme.css" />
+    <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+    <div class="auth-shell" style="grid-template-columns:1fr">
+        <main class="auth-main">
+            <div class="auth-card">
+                <a class="auth-brand" href="/">Defaulter Detection</a>
+                <h1>@Message.Title</h1>
+                <p class="auth-sub">@Message.Text</p>
+                <a class="ui-btn" href="/">Go to the start page</a>
+                <p class="auth-note" style="margin-top:18px">Code @Code</p>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
+@code {
+    [Parameter] public int Code { get; set; }
+    private (string Title, string Text) Message => ErrorResponses.Describe(Code);
+}

@@ -1,0 +1,106 @@
+@inject DashboardService Dashboards
+@inject ApplicationReviewService Applications
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<div class="admin-page-heading">
+    <div><h1>Dashboard</h1><p>@Subtitle</p></div>
+    <div class="heading-actions"><a class="primary-button" href="@QueueHref">Open queue</a></div>
+</div>
+@if (S is not null)
+{
+    <div class="dash-cards">
+        <section class="dash-card" aria-labelledby="queue-h">
+            <header><h2 id="queue-h">Your queue</h2><small>Now</small></header>
+            <p class="kpi-label">Waiting for your decision</p>
+            <div class="kpi">@S.Pending</div>
+            <div class="kpi-note">@(S.OldestPending is { } oldest ? $"Oldest waiting {Age(oldest)}" : "The queue is clear")</div>
+            <footer><a class="text-link" href="@QueueHref">Open queue</a></footer>
+        </section>
+        <section class="dash-card" aria-labelledby="decisions-h">
+            <header><h2 id="decisions-h">Your decisions</h2><small>All time</small></header>
+            <p class="kpi-label">Decided</p>
+            <div class="kpi">@(S.Approved + S.Rejected)</div>
+            <div class="kpi-note">@S.LastSevenDays in the last 7 days</div>
+            <div class="chart-row"><DonutChart Segments="DecisionSegments" Size="96" /><Legend Segments="DecisionSegments" /></div>
+        </section>
+        <RoleScope Role="@Role" />
+    </div>
+
+    <div class="table-toolbar">
+        <nav class="segmented" aria-label="Lists">
+            <a href="/dashboard" class="@(Tab != "decisions" ? "active" : "")">Waiting</a>
+            <a href="/dashboard?tab=decisions" class="@(Tab == "decisions" ? "active" : "")">My recent decisions</a>
+        </nav>
+        <a class="text-link" href="@QueueHref">View all</a>
+    </div>
+    @if (Tab == "decisions")
+    {
+        <section class="admin-panel">
+            @if (S.Recent.Count == 0) { <div class="empty-state"><h2>No decisions yet</h2></div> }
+            else
+            {
+                <table class="records-table"><caption class="visually-hidden">My recent decisions</caption>
+                    <thead><tr><th>@(IsCase ? "Person" : "Business")</th><th>Decision</th><th>Decided (UTC)</th></tr></thead>
+                    <tbody>@foreach (var d in S.Recent)
+                    {
+                        <tr><td><a class="text-link" href="@DetailHref(d.Id)">@d.Title</a></td><td><StatusBadge Value="@d.Decision.ToString()" /></td><td>@d.ReviewedDate.ToUniversalTime().ToString("dd MMM yyyy, HH:mm")</td></tr>
+                    }</tbody>
+                </table>
+            }
+        </section>
+    }
+    else if (IsCase)
+    {
+        <CaseTable Cases="CaseQueue" ShowBusiness="true" EmptyTitle="Nothing to review" EmptyText="Newly submitted cases appear here." />
+    }
+    else
+    {
+        <section class="admin-panel">
+            @if (AppQueue.Count == 0) { <div class="empty-state"><h2>Nothing to review</h2><p>New applications appear here automatically.</p></div> }
+            else
+            {
+                <table class="records-table"><caption class="visually-hidden">Waiting applications</caption>
+                    <thead><tr><th>Business</th><th>Registration</th><th>City</th><th>Submitted (UTC)</th></tr></thead>
+                    <tbody>@foreach (var a in AppQueue)
+                    {
+                        <tr><td><a class="text-link" href="@DetailHref(a.Id)">@a.BusinessName</a></td><td>@a.RegistrationNumber</td><td>@a.City</td><td>@a.CreatedAt.UtcDateTime.ToString("dd MMM yyyy, HH:mm")</td></tr>
+                    }</tbody>
+                </table>
+            }
+        </section>
+    }
+}
+@code {
+    [Parameter, EditorRequired] public string Role { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    private ReviewerSummary? S;
+    private IReadOnlyList<BusinessApplicationQueueItem> AppQueue = [];
+    private IReadOnlyList<BusinessCaseSummary> CaseQueue = [];
+
+    private bool IsCase => Role == ProjectRoles.CaseVerifier;
+    private string QueueHref => IsCase ? "/review/cases" : "/review/applications";
+    private string DetailHref(Guid id) => IsCase ? $"/cases/{id}" : $"{QueueHref}/{id}";
+    private string Subtitle => Role switch
+    {
+        ProjectRoles.BusinessVerifier => "Verify new business applications and their representatives.",
+        _ => "Approve or reject submitted defaulter cases."
+    };
+
+    private IReadOnlyList<DonutChart.Segment> DecisionSegments =>
+        [new("Approved", S!.Approved, "var(--c-approved)"), new("Rejected", S.Rejected, "var(--c-rejected)")];
+
+    private static string Age(DateTime since)
+    {
+        var age = DateTime.UtcNow - since.ToUniversalTime();
+        return age.TotalHours < 1 ? "under an hour" : age.TotalDays < 1 ? $"{(int)age.TotalHours} h" : $"{(int)age.TotalDays} d";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = Session.Actor;
+        S = await Dashboards.GetReviewerSummaryAsync(actor);
+        if (IsCase) CaseQueue = (await Cases.GetReviewQueueAsync(actor)).Items.Take(8).ToList();
+        else AppQueue = (await Applications.GetQueueAsync(actor)).Items.Take(8).ToList();
+    }
+}

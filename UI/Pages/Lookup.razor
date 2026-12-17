@@ -1,0 +1,88 @@
+@page "/lookup"
+@inject PublicLookupService LookupService
+
+<Seo Title="Check a CNIC or phone number" Description="Free check of a CNIC or phone number against verified payment-default records reported by registered businesses, including debts that were paid." />
+<div class="apply-shell">
+    <header class="apply-bar">
+        <a class="brand" href="/account/login">Defaulter Detection</a>
+        <span class="divider" aria-hidden="true"></span>
+        <span class="title">Check a record</span>
+        <span class="spacer"></span>
+        <a class="ui-btn ui-btn-ghost" href="/business/apply">For businesses</a>
+        <a class="ui-btn" href="/account/login">Sign in</a>
+    </header>
+
+    <main class="lookup-main">
+        <section class="lookup-hero">
+            <h1>Check a CNIC or phone number</h1>
+            <p>See verified records reported by registered businesses — including debts that have since been paid.</p>
+            @* POST form: the searched number never appears in a URL or log. *@
+            <EditForm Model="Input!" OnSubmit="SearchAsync" FormName="public-lookup">
+                <div class="lookup-box">
+                    <label for="kind" class="visually-hidden">Search by</label>
+                    @* Plain selects: they keep the chosen option after the page comes back from the server. *@
+                    <select id="kind" name="Input.Kind" data-lookup-kind><option value="cnic">CNIC</option><option value="phone" selected="@(Input!.Kind == "phone")">Phone</option></select>
+                    <select id="country" name="Input.Country" class="lookup-country" aria-label="Country code">
+                        @foreach (var c in PhoneRules.Countries) { <option value="@c.Code" title="@c.Name" selected="@(c.Code == Input!.Country)">@c.Iso +@c.Code</option> }
+                    </select>
+                    <label for="value" class="visually-hidden">Number</label>
+                    <InputText id="value" @bind-Value="Input!.Value" data-format="lookup" required autocomplete="off" inputmode="tel" placeholder="@(Input!.Kind == "phone" ? "300 1234567" : CnicRules.Example)" />
+                    <button type="submit" class="ui-btn ui-btn-primary"><Icon Name="search" /> Search</button>
+                </div>
+            </EditForm>
+            @if (_error is not null) { <p class="lookup-error" role="alert">@_error</p> }
+            else { <p class="lookup-note">Names are partly hidden. Only records verified by our team are shown.</p> }
+        </section>
+
+        @if (_result is not null)
+        {
+            <section class="lookup-results" aria-live="polite">
+                @if (_result.Records.Count == 0)
+                {
+                    <NoRecordFound Title="@PublicLookupResult.NoRecordMessage">
+                        Searched for @Searched. This covers only businesses registered here.
+                    </NoRecordFound>
+                }
+                else
+                {
+                    <div class="lookup-summary"><strong>@_result.Records.Count record@(_result.Records.Count == 1 ? "" : "s") found</strong>
+                        <span>@_result.ActiveCount open · @_result.ClearedCount cleared</span></div>
+                    @foreach (var r in _result.Records)
+                    {
+                        <article class="record-card">
+                            <header><strong>@r.PersonName</strong>
+                                <StatusBadge Value="@StatusBadge.SettlementLabel(r.Status)" ToneOverride="@StatusBadge.SettlementTone(r.Status)" /></header>
+                            <PaymentProgress Original="r.OriginalAmount" Paid="r.AmountPaid" />
+                            <div class="meta"><span>@r.ProductCategory</span><span>Purchased @r.PurchaseDate.ToString("MMM yyyy")</span>
+                                <span>Business in @r.BusinessCity</span><span>Reported @r.ReportedDate.ToUniversalTime().ToString("MMM yyyy")</span>
+                                @if (r.SettlementUpdatedDate is { } updated) { <span>Payment updated @updated.ToUniversalTime().ToString("MMM yyyy")</span> }</div>
+                        </article>
+                    }
+                }
+            </section>
+        }
+    </main>
+</div>
+@code {
+    [SupplyParameterFromForm(FormName = "public-lookup")] private LookupInput? Input { get; set; }
+    private PublicLookupResult? _result;
+    private string? _error;
+    private string Searched => Input!.Kind == "phone" ? PhoneRules.Format(PhoneRules.Combine(Input.Country, Input.Value)) : CnicRules.TryNormalize(Input.Value, out var cnic) ? CnicRules.Format(cnic) : "";
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SearchAsync()
+    {
+        (_result, _error) = (null, null);
+        var value = Input!.Kind == "phone" ? PhoneRules.Combine(Input.Country, Input.Value) : Input.Value;
+        try { _result = await LookupService.LookupAsync(Input.Kind, value); }
+        catch (ArgumentException ex) { _error = ex.Message; }
+    }
+
+    public sealed class LookupInput
+    {
+        public string Kind { get; set; } = "cnic";
+        public string? Country { get; set; } = PhoneRules.HomeCode;
+        public string? Value { get; set; }
+    }
+}

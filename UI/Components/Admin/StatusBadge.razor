@@ -1,0 +1,20 @@
+<span class="status-badge tone-@(ToneOverride ?? Tone)">@Value</span>
+@code {
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    /// <summary>Optional explicit tone (pending, approved, rejected, neutral) when the wording alone is ambiguous.</summary>
+    [Parameter] public string? ToneOverride { get; set; }
+
+    public static string SettlementLabel(SettlementStatus s) => s == SettlementStatus.PartiallyPaid ? "Partially paid" : s.ToString();
+    public static string SettlementTone(SettlementStatus s) => s == SettlementStatus.Cleared ? "approved" : "pending";
+
+    // One of four quiet tones, whatever the wording of the status.
+    private string Tone => Value switch
+    {
+        _ when Has("Rejected", "Failed", "Revoked", "Inactive", "Suspended", "Locked", "Missing") => "rejected",
+        _ when Has("Pending", "Expired") => "pending",
+        _ when Has("Approved", "Active", "Used", "Sent") => "approved",
+        _ => "neutral"
+    };
+
+    private bool Has(params string[] words) => words.Any(w => Value.Contains(w, StringComparison.OrdinalIgnoreCase));
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
+    <link rel="icon" href="data:," />
+    @* @Assets adds a content fingerprint, so browsers cache these files for good and still get every new version. *@
+    <link rel="stylesheet" href="@Assets["css/theme.css"]" />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+<body>
+    <Routes @rendermode="PageRenderMode" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["js/app.js"]"></script>
+</body>
+</html>
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    // Workspace pages are static server-rendered so each request re-checks the signed-in account.
+    // Interactive only where a form needs InputFile or must keep typed values after a validation error.
+    private IComponentRenderMode? PageRenderMode => IsInteractive(HttpContext.Request.Path) ? InteractiveServer : null;
+
+    private static bool IsInteractive(PathString path) =>
+        path.StartsWithSegments("/business/apply") || path.StartsWithSegments("/cases/new") ||
+        (path.StartsWithSegments("/cases") && path.Value!.EndsWith("/edit", StringComparison.OrdinalIgnoreCase));
+}

@@ -1,0 +1,14 @@
+@* Simple column chart; heights are relative to the largest value. *@
+<div class="bar-chart" role="img" aria-label="@string.Join(", ", Bars.Select(b => $"{b.Label}: {b.Value}"))">
+    @foreach (var b in Bars)
+    {
+        <div class="bar"><em>@b.Value</em><span style="height:@Height(b.Value)%;background:@(b.Color ?? "var(--c-info)")"></span></div>
+    }
+</div>
+<div class="bar-labels">@foreach (var b in Bars) { <span>@b.Label</span> }</div>
+@code {
+    public sealed record Bar(string Label, int Value, string? Color = null);
+    [Parameter, EditorRequired] public IReadOnlyList<Bar> Bars { get; set; } = [];
+    private int Max => Math.Max(1, Bars.Count == 0 ? 1 : Bars.Max(b => b.Value));
+    private int Height(int value) => value == 0 ? 0 : Math.Max(3, value * 85 / Max);
+}

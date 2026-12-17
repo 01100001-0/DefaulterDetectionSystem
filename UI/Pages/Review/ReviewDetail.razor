@@ -1,0 +1,101 @@
+@page "/review/applications/{Id:guid}"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessVerifier},{ProjectRoles.PlatformAdmin}")]
+@layout WorkspaceLayout
+@inject ApplicationReviewService Reviews
+@inject CurrentUser Session
+
+<PageTitle>Application review | Defaulter Detection</PageTitle>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/review/applications">Application review</a>@if (Detail is not null) { <span>/</span><span>@Detail.BusinessName</span> }</nav>
+@if (Detail is null)
+{
+    <div class="admin-panel empty-state"><div class="empty-icon"><Icon Name="file" /></div><h2>Application not found</h2><p>It may have been removed, or your role cannot open it.</p></div>
+}
+else
+{
+    <div class="admin-page-heading">
+        <div><div class="title-row"><h1>@Detail.BusinessName</h1><StatusBadge Value="@Status" /></div>
+            <p>Submitted @Detail.CreatedDate.ToUniversalTime().ToString("dd MMM yyyy, HH:mm") UTC · @Detail.City</p></div>
+    </div>
+    <ResultNotice Result="@Result" Messages="ReviewMessages.All" />
+
+    <div class="detail-layout">
+        <div>
+            <section class="card">
+                <h2>Business</h2>
+                <dl class="kv two">
+                    <dt>Name</dt><dd>@Detail.BusinessName</dd><dt>Registration no.</dt><dd>@Detail.RegistrationNumber</dd>
+                    <dt>Email</dt><dd>@Detail.BusinessEmail</dd><dt>Phone</dt><dd>@Detail.BusinessPhone</dd>
+                    <dt>Address</dt><dd>@Detail.BusinessAddress</dd><dt>City</dt><dd>@Detail.City</dd>
+                </dl>
+            </section>
+            <section class="card">
+                <h2>Representative</h2>
+                <p>The applicant. On approval they become the business administrator.</p>
+                <dl class="kv two">
+                    <dt>Full name</dt><dd>@Detail.RepresentativeName</dd><dt>CNIC</dt><dd>@Detail.RepresentativeCnic</dd>
+                    <dt>Email</dt><dd>@Detail.RepresentativeEmail</dd><dt>Phone</dt><dd>@Detail.RepresentativePhone</dd>
+                </dl>
+            </section>
+            <section class="card">
+                <h2>Supporting documents</h2>
+                <div class="file-list">
+                    @foreach (var doc in Detail.Documents)
+                    {
+                        <a class="file-chip" href="/api/business-applications/documents/@doc.Id"><Icon Name="file" />@doc.FileName<small>@Math.Max(1, doc.Size / 1024) KB</small></a>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <aside class="detail-aside">
+            @if (CanDecide)
+            {
+                <section class="card">
+                    <h2>Decision</h2>
+                    <p>Check the business, its proof and the representative's authority. Approval creates the business and emails the representative an invitation.</p>
+                    <form method="post" action="/api/business-applications/review" class="stack-form"><AntiforgeryToken />
+                        <input type="hidden" name="id" value="@Detail.Id" />
+                        <label>Reason (required to reject)<textarea name="reason" maxlength="500" rows="3"></textarea></label>
+                        <div class="actions">
+                            <button type="submit" name="decision" value="Rejected" class="danger-button">Reject</button>
+                            <button type="submit" name="decision" value="Approved" class="primary-button">Approve</button>
+                        </div>
+                    </form>
+                </section>
+            }
+            else if (Status == "Pending")
+            {
+                <section class="card"><h2>Decision</h2><p style="margin:0">Only a BusinessVerifier can decide. You are viewing it read-only.</p></section>
+            }
+            <section class="card">
+                <h2>Activity</h2>
+                <Timeline Items="Activity" />
+            </section>
+        </aside>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private HttpContext Http { get; set; } = default!;
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    private ApplicationDetail? Detail;
+
+    private bool CanDecide => Detail is not null && WorkflowRules.CanReviewApplication(Session.Actor.Role, Detail.BusinessReviewStatus, Detail.RepresentativeReviewStatus);
+    private string Status => Detail!.RepresentativeReviewStatus == ReviewStatus.Pending && Detail.BusinessReviewStatus != ReviewStatus.Rejected ? "Pending"
+        : Detail.BusinessReviewStatus == ReviewStatus.Rejected || Detail.RepresentativeReviewStatus == ReviewStatus.Rejected ? "Rejected" : "Approved";
+
+    // One decision records two review rows (business + representative); show it once.
+    private IReadOnlyList<Timeline.Item> Activity =>
+        Detail!.Reviews.GroupBy(r => (r.ReviewedBy, r.ReviewedDate, r.Decision)).Select(g => g.First())
+            .Select(r => new Timeline.Item(r.ReviewedDate, r.Decision.ToString(), r.ReviewedBy, r.Reason, r.Decision == ReviewStatus.Approved ? "approved" : "rejected"))
+            .Append(new Timeline.Item(Detail.CreatedDate, "Application submitted", Detail.RepresentativeName, null, "pending"))
+            .OrderByDescending(i => i.When).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { Detail = await Reviews.GetDetailAsync(Session.Actor, Id); }
+        catch (UnauthorizedAccessException) { Detail = null; }
+        if (Detail is null) Http.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
+}

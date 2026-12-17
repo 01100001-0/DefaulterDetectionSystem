@@ -1,0 +1,38 @@
+@page "/review/applications"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessVerifier},{ProjectRoles.PlatformAdmin}")]
+@layout WorkspaceLayout
+@inject ApplicationReviewService Reviews
+@inject CurrentUser Session
+
+<PageTitle>Application review | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><h1>Application review</h1>
+    <p>New business applications, oldest first. Check the business details and the representative's authority, then decide once.</p></div></div>
+
+<ResultNotice Result="@Result" Messages="ReviewMessages.All" />
+@if (Queue.Items.Count == 0)
+{
+    <div class="admin-panel empty-state"><h2>Nothing to review</h2><p>New applications appear here automatically.</p></div>
+}
+else
+{
+    <section class="admin-panel">
+        <table class="records-table">
+            <thead><tr><th>Business</th><th>Registration</th><th>City</th><th>Submitted (UTC)</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var item in Queue.Items)
+                {
+                    <tr><td>@item.BusinessName</td><td>@item.RegistrationNumber</td><td>@item.City</td>
+                        <td>@item.CreatedAt.UtcDateTime.ToString("dd MMM yyyy, HH:mm")</td>
+                        <td><a class="text-link" href="/review/applications/@item.Id">Review</a></td></tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+<Pager Page="Queue.Page" PageCount="Queue.PageCount" Link="@(p => $"/review/applications?page={p}")" />
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageQuery { get; set; }
+    private PagedResult<BusinessApplicationQueueItem> Queue = new();
+    protected override async Task OnInitializedAsync() => Queue = await Reviews.GetQueueAsync(Session.Actor, PagedResult<BusinessApplicationQueueItem>.ParsePage(PageQuery));
+}

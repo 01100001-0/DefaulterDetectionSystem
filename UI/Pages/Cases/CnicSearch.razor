@@ -1,0 +1,60 @@
+@page "/search"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<PageTitle>CNIC search | Defaulter Detection</PageTitle>
+<div class="admin-page-heading"><div><p class="eyebrow">BUSINESS WORKSPACE</p><h1>CNIC search</h1><p>Shows approved cases reported by any verified business. Every search is recorded.</p></div></div>
+
+@* POST form: the CNIC never appears in the URL, browser history or server logs. *@
+<EditForm Model="Input!" OnValidSubmit="SearchAsync" FormName="cnic-search" class="filter-form" role="search">
+    <label for="cnic">CNIC</label>
+    <InputText id="cnic" @bind-Value="Input!.Cnic" placeholder="35202-1234567-1" data-format="cnic" inputmode="numeric" maxlength="15" required autocomplete="off" />
+    <button type="submit" class="primary-button">Search</button>
+</EditForm>
+
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+@if (_result is not null)
+{
+    @if (_result.Cases.Count == 0)
+    {
+        <NoRecordFound Title="@CnicSearchResult.NoRecordMessage">
+            Searched for @_result.Cnic. Pending and rejected cases never appear here.
+        </NoRecordFound>
+    }
+    else
+    {
+        <section class="admin-panel">
+            <div class="panel-heading"><div><h2>@_result.Cases.Count approved case(s) for @_result.Cnic</h2><p>Person: @_result.Cases[0].PersonName</p></div></div>
+            <table class="records-table">
+                <caption class="visually-hidden">Approved cases</caption>
+                <thead><tr><th>Case reference</th><th>Reporting business</th><th>Submitted by</th><th>Product</th><th>Invoice</th><th>Purchase date</th><th>Amount (PKR)</th><th>Paid (PKR)</th><th>Evidence</th><th>Payment</th></tr></thead>
+                <tbody>
+                    @foreach (var c in _result.Cases)
+                    {
+                        <tr><td>@c.CaseId.ToString()[..8].ToUpperInvariant()</td><td>@c.ReportingBusiness</td><td>@c.SubmittedBy</td><td>@c.ProductName</td>
+                            <td>@c.InvoiceReference</td><td>@c.PurchaseDate.ToString("dd MMM yyyy")</td><td>@c.OriginalAmount.ToString("N2")</td><td>@c.AmountPaid.ToString("N2")</td>
+                            <td>@c.EvidenceCount file(s)</td><td><StatusBadge Value="@StatusBadge.SettlementLabel(c.SettlementStatus)" ToneOverride="@StatusBadge.SettlementTone(c.SettlementStatus)" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+}
+@code {
+    [SupplyParameterFromForm(FormName = "cnic-search")] private CnicSearchInput? Input { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+    private CnicSearchResult? _result;
+    private string? _error;
+
+    private async Task SearchAsync()
+    {
+        (_result, _error) = (null, null);
+        try { _result = await Cases.SearchAsync(Session.Actor, Input!.Cnic); }
+        catch (ArgumentException ex) { _error = ex.Message; }
+    }
+
+    public sealed class CnicSearchInput { public string? Cnic { get; set; } }
+}

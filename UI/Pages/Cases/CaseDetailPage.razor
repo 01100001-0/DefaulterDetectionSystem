@@ -1,0 +1,176 @@
+@page "/cases/{Id:guid}"
+@attribute [Authorize(Roles = $"{ProjectRoles.BusinessPrimeAdmin},{ProjectRoles.BusinessEmployee},{ProjectRoles.CaseVerifier},{ProjectRoles.PlatformAdmin}")]
+@layout WorkspaceLayout
+@inject CaseService Cases
+@inject CurrentUser Session
+
+<PageTitle>Case | Defaulter Detection</PageTitle>
+@if (Detail is null)
+{
+    <nav class="crumbs"><a href="@BackHref">@BackLabel</a></nav>
+    <div class="admin-panel empty-state"><div class="empty-icon"><Icon Name="file" /></div><h2>Case not found</h2><p>It may not exist, or it belongs to another business.</p></div>
+}
+else
+{
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="@BackHref">@BackLabel</a><span>/</span><span>@Detail.InvoiceReference</span></nav>
+    <div class="admin-page-heading">
+        <div>
+            <div class="title-row"><h1>@Detail.FullName</h1><StatusBadge Value="@Detail.Status.ToString()" />
+                @if (Detail.Status == ReviewStatus.Approved) { <StatusBadge Value="@StatusBadge.SettlementLabel(Detail.SettlementStatus)" ToneOverride="@StatusBadge.SettlementTone(Detail.SettlementStatus)" /> }</div>
+            <p>Reported by @Detail.BusinessName · submitted by @Detail.SubmittedBy on @Detail.CreatedDate.ToUniversalTime().ToString("dd MMM yyyy")</p>
+        </div>
+        @if (CaseService.CanEdit(Session.Actor, Detail)) { <div class="heading-actions"><a class="secondary-button" href="/cases/@Detail.Id/edit">Edit case</a></div> }
+    </div>
+    <ResultNotice Result="@Result" Messages="CaseMessages.All" />
+    @if (Result == "details-invalid" && !string.IsNullOrWhiteSpace(Why)) { <div class="notice notice-error" role="alert">@Why</div> }
+
+    <div class="detail-layout">
+        <div>
+            <section class="card">
+                <h2>Person</h2>
+                <dl class="kv two">
+                    <dt>Full name</dt><dd>@Detail.FullName</dd><dt>CNIC</dt><dd>@Detail.Cnic</dd>
+                    <dt>Phone</dt><dd>@Or(Detail.PhoneNumber)</dd><dt>Address</dt><dd>@Or(Detail.CompleteAddress)</dd>
+                </dl>
+            </section>
+            <section class="card">
+                <h2>Transaction</h2>
+                <dl class="kv two">
+                    <dt>Product</dt><dd>@Detail.ProductName</dd><dt>Category</dt><dd>@Detail.ProductCategory</dd>
+                    <dt>Invoice</dt><dd>@Detail.InvoiceReference</dd><dt>Purchase date</dt><dd>@Detail.PurchaseDate.ToString("dd MMM yyyy")</dd>
+                    <dt>Original amount</dt><dd>PKR @Detail.OriginalAmount.ToString("N2")</dd><dt>Contact attempts</dt><dd>@Detail.ContactAttempts</dd>
+                </dl>
+                <h3 class="section-label">Description</h3>
+                <p class="prose">@Detail.Description</p>
+            </section>
+            <section class="card">
+                <h2>Evidence</h2>
+                @if (Detail.Evidence.Count == 0) { <p class="muted" style="margin:0">No evidence files were attached.</p> }
+                else
+                {
+                    <div class="file-list">
+                        @foreach (var e in Detail.Evidence)
+                        {
+                            <a class="file-chip" href="/api/cases/evidence/@e.Id"><Icon Name="file" />@e.FileName<small>@Math.Max(1, e.Size / 1024) KB</small></a>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        <aside class="detail-aside">
+            <section class="card">
+                <h2>Status</h2>
+                <dl class="kv" style="grid-template-columns:110px 1fr">
+                    <dt>Review</dt><dd><StatusBadge Value="@Detail.Status.ToString()" /></dd>
+                    @if (Detail.Status == ReviewStatus.Approved)
+                    {
+                        <dt>Payment</dt><dd><StatusBadge Value="@StatusBadge.SettlementLabel(Detail.SettlementStatus)" ToneOverride="@StatusBadge.SettlementTone(Detail.SettlementStatus)" /></dd>
+                    }
+                </dl>
+                @if (Detail.Status == ReviewStatus.Approved)
+                {
+                    <div style="margin-top:14px"><PaymentProgress Original="Detail.OriginalAmount" Paid="Detail.AmountPaid" /></div>
+                }
+                else if (Detail.Status == ReviewStatus.Pending)
+                {
+                    <p class="muted" style="margin:12px 0 0">Private until a CaseVerifier approves it.</p>
+                }
+            </section>
+
+            @if (CaseService.CanUpdateSettlement(Session.Actor, Detail))
+            {
+                <section class="card">
+                    <h2>Update payment</h2>
+                    <p>Enter the <strong>total</strong> paid so far. The status updates by itself: Active at 0, Partially paid in between, Cleared when everything is paid. Every change stays in the history.</p>
+                    <form method="post" action="/api/cases/settlement" class="stack-form"><AntiforgeryToken />
+                        <input type="hidden" name="CaseId" value="@Detail.Id" /><input type="hidden" name="Version" value="@Detail.Version" />
+                        <label>Total paid so far (PKR, of @Detail.OriginalAmount.ToString("N0"))
+                            <input name="AmountPaid" type="number" inputmode="decimal" step="0.01" min="0" max="@Detail.OriginalAmount" value="@Detail.AmountPaid" required />
+                        </label>
+                        <label>Note (optional)<input name="Note" maxlength="500" placeholder="Receipt number, method…" /></label>
+                        <div class="actions">
+                            <button type="submit" class="primary-button">Save payment</button>
+                            @if (Detail.SettlementStatus != SettlementStatus.Cleared) { <button type="submit" name="MarkFullyPaid" value="true" formnovalidate class="secondary-button">Mark fully paid</button> }
+                        </div>
+                    </form>
+                </section>
+            }
+
+            @if (Session.Actor.Role == ProjectRoles.CaseVerifier && Detail.Status == ReviewStatus.Pending)
+            {
+                <section class="card">
+                    <h2>Decision</h2>
+                    <p>Approve only if the evidence supports the facts. Approved cases appear in every search.</p>
+                    <form method="post" action="/api/cases/review" class="stack-form"><AntiforgeryToken />
+                        <input type="hidden" name="id" value="@Detail.Id" /><input type="hidden" name="version" value="@Detail.Version" />
+                        <label>Reason (required to reject)<textarea name="reason" maxlength="500" rows="3"></textarea></label>
+                        <div class="actions">
+                            <button type="submit" name="decision" value="Rejected" class="danger-button">Reject</button>
+                            <button type="submit" name="decision" value="Approved" class="primary-button">Approve</button>
+                        </div>
+                    </form>
+                </section>
+            }
+
+            @if (CaseService.CanUpdateSettlement(Session.Actor, Detail))
+            {
+                <section class="card">
+                    <h2>Update details</h2>
+                    <p>How to reach the person, and what happened. Name, CNIC, product, invoice and amount are locked because a verifier approved them.</p>
+                    <form method="post" action="/api/cases/details" class="stack-form"><AntiforgeryToken />
+                        <input type="hidden" name="CaseId" value="@Detail.Id" /><input type="hidden" name="Version" value="@Detail.Version" />
+                        <div class="field"><label for="detail-phone">Phone</label><PhoneInput Id="detail-phone" Value="@Detail.PhoneNumber" CodeName="PhoneCountry" NumberName="PhoneNumber" /></div>
+                        <label>Address<input name="CompleteAddress" value="@Detail.CompleteAddress" maxlength="@FieldLimits.Address" /></label>
+                        <label>Contact attempts<input name="ContactAttempts" value="@Detail.ContactAttempts" required maxlength="@FieldLimits.ContactAttempts" /></label>
+                        <label>Description<textarea name="Description" rows="4" required maxlength="@FieldLimits.Description">@Detail.Description</textarea></label>
+                        <div class="actions"><button type="submit" class="primary-button">Save details</button></div>
+                    </form>
+                </section>
+            }
+
+            <section class="card">
+                <h2>Activity</h2>
+                <Timeline Items="Activity" />
+            </section>
+        </aside>
+    </div>
+}
+@code {
+    [CascadingParameter] private HttpContext Http { get; set; } = default!;
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    [SupplyParameterFromQuery] public string? Why { get; set; }
+    private CaseDetail? Detail;
+    private (string Href, string Label) Back => Session.Actor.Role switch
+    {
+        ProjectRoles.CaseVerifier => ("/review/cases", "Case review"),
+        ProjectRoles.PlatformAdmin => ("/admin/cases", "Case records"),
+        _ => ("/cases", "Cases")
+    };
+    private string BackHref => Back.Href;
+    private string BackLabel => Back.Label;
+    private static string Or(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+
+    // Newest first: payment changes, the decision, then submission.
+    private IReadOnlyList<Timeline.Item> Activity
+    {
+        get
+        {
+            var items = Detail!.SettlementHistory.Select(h => new Timeline.Item(h.ChangedDate, $"Marked {StatusBadge.SettlementLabel(h.Status).ToLowerInvariant()}",
+                h.ChangedBy, $"Paid PKR {h.AmountPaid:N0}" + (string.IsNullOrEmpty(h.Note) ? "" : $" · {h.Note}"), StatusBadge.SettlementTone(h.Status))).ToList();
+            if (Detail.Review is { } r)
+                items.Add(new(r.ReviewedDate, r.Decision == ReviewStatus.Approved ? "Approved" : "Rejected", r.ReviewedBy, r.Reason,
+                    r.Decision == ReviewStatus.Approved ? "approved" : "rejected"));
+            items.Add(new(Detail.CreatedDate, "Submitted", Detail.SubmittedBy, null, "pending"));
+            return items.OrderByDescending(i => i.When).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { Detail = await Cases.GetDetailAsync(Session.Actor, Id); }
+        catch (UnauthorizedAccessException) { Detail = null; }
+        if (Detail is null) Http.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
+}

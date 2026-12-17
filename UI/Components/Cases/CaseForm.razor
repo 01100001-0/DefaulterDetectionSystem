@@ -1,0 +1,65 @@
+@* Shared by Submit Case and Edit Case. The parent page saves; this component only collects input. *@
+<EditForm Model="Model" OnSubmit="() => OnSave.InvokeAsync(_files)" FormName="case-form">
+    <section class="form-section">
+        <div class="section-title"><span>01</span><div><h2>Person</h2><p>The customer with the unpaid obligation.</p></div></div>
+        <div class="field-grid">
+            <div><label for="full-name">Full name</label><InputText id="full-name" maxlength="@FieldLimits.PersonName" @bind-Value="Model.FullName" /></div>
+            <div><label for="cnic">CNIC</label><InputText id="cnic" @bind-Value="Model.Cnic" placeholder="35202-1234567-1" data-format="cnic" inputmode="numeric" maxlength="15" /></div>
+            <div><label for="phone">Phone (optional)</label><PhoneInput Id="phone" @bind-Value="Model.PhoneNumber" /></div>
+            <div><label for="address">Address (optional)</label><InputText id="address" maxlength="@FieldLimits.Address" @bind-Value="Model.CompleteAddress" /></div>
+        </div>
+    </section>
+    <section class="form-section">
+        <div class="section-title"><span>02</span><div><h2>Transaction</h2><p>Facts only: what was bought, when, and for how much.</p></div></div>
+        <div class="field-grid">
+            <div><label for="product">Product name</label><InputText id="product" maxlength="@FieldLimits.Product" @bind-Value="Model.ProductName" /></div>
+            <div><label for="category">Product category</label><InputText id="category" maxlength="@FieldLimits.Category" @bind-Value="Model.ProductCategory" /></div>
+            <div><label for="invoice">Invoice reference</label><InputText id="invoice" maxlength="@FieldLimits.Invoice" @bind-Value="Model.InvoiceReference" /></div>
+            <div><label for="purchase-date">Purchase date</label><InputDate id="purchase-date" @bind-Value="Model.PurchaseDate" /></div>
+            <div><label for="amount">Original amount (PKR)</label><InputNumber id="amount" @bind-Value="Model.OriginalAmount" step="0.01" min="0" /></div>
+            <div><label for="contact">Contact attempts</label><InputText id="contact" maxlength="@FieldLimits.ContactAttempts" @bind-Value="Model.ContactAttempts" placeholder="e.g. Called 3 times, sent 2 letters" /></div>
+        </div>
+        <label for="description">Factual description</label>
+        <InputTextArea id="description" @bind-Value="Model.Description" rows="4" maxlength="@FieldLimits.Description" />
+    </section>
+    @if (AllowUploads)
+    {
+        <section class="form-section">
+            <div class="section-title"><span>03</span><div><h2>Evidence</h2><p>Up to 3 files (invoice, agreement, reminders). PDF/JPG/PNG, max 2 MB each.</p></div></div>
+            @if (ExistingEvidence.Count > 0)
+            {
+                <ul class="evidence-existing">
+                    @foreach (var e in ExistingEvidence)
+                    {
+                        var removed = RemovedEvidence.Contains(e.Id);
+                        <li class="@(removed ? "removed" : "")"><span>@e.FileName · @Math.Max(1, e.Size / 1024) KB</span>
+                            <button type="button" class="secondary-button" style="height:28px" @onclick="() => Toggle(e.Id)">@(removed ? "Keep" : "Remove")</button></li>
+                    }
+                </ul>
+            }
+            <EvidenceUpload FilesChanged="files => _files = files" />
+        </section>
+    }
+    @if (Errors.Count > 0)
+    {
+        <div class="validation-result" role="alert"><strong>Please check the following:</strong><ul>@foreach (var e in Errors) { <li>@e</li> }</ul></div>
+    }
+    <div class="form-actions">
+        <button type="submit" class="primary-button" disabled="@Busy">@(Busy ? "Saving…" : SubmitLabel)</button>
+        <a href="@CancelHref">Cancel</a>
+    </div>
+</EditForm>
+@code {
+    [Parameter, EditorRequired] public CaseSubmission Model { get; set; } = new();
+    [Parameter] public bool AllowUploads { get; set; }
+    /// <summary>Files already on the case (edit page). Toggled ids are collected in RemovedEvidence.</summary>
+    [Parameter] public IReadOnlyList<DocumentInfo> ExistingEvidence { get; set; } = [];
+    [Parameter] public HashSet<Guid> RemovedEvidence { get; set; } = [];
+    private void Toggle(Guid id) { if (!RemovedEvidence.Remove(id)) RemovedEvidence.Add(id); }
+    [Parameter] public IReadOnlyList<string> Errors { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string SubmitLabel { get; set; } = "Save";
+    [Parameter] public string CancelHref { get; set; } = "/cases";
+    [Parameter] public EventCallback<List<FileUpload>> OnSave { get; set; }
+    private List<FileUpload> _files = [];
+}

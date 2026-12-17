@@ -1,0 +1,33 @@
+@* Child of Team page: employee invitations and their status. *@
+<section class="admin-panel">
+    <div class="panel-heading"><div><h2>Invitations</h2><p>Pending, used, expired and revoked employee invitations.</p></div></div>
+    @if (Invitations.Count == 0)
+    {
+        <div class="empty-state"><div class="empty-icon"><Icon Name="mail" /></div><h2>No invitations yet</h2><p>Invite an employee from the panel on the right.</p></div>
+    }
+    else
+    {
+        <table class="records-table">
+            <caption class="visually-hidden">Employee invitations</caption>
+            <thead><tr><th>Person</th><th>Status</th><th>Email delivery</th><th>Expires (UTC)</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var invitation in Invitations)
+                {
+                    <tr><td>@invitation.DisplayName<small class="cell-note">@invitation.Email</small></td><td><StatusBadge Value="@invitation.Status.ToString()" /></td>
+                        <td>@(invitation.DeliveryStatus ?? "—")</td><td>@invitation.ExpiryDate.UtcDateTime.ToString("dd MMM yyyy, HH:mm")</td>
+                        <td>
+                            @if (invitation.Status == InvitationStatus.Pending)
+                            {
+                                <form method="post" action="/api/team/invitations/revoke"><AntiforgeryToken />
+                                    <input type="hidden" name="id" value="@invitation.Id" /><button type="submit" class="danger-button" style="height:28px">Revoke</button>
+                                </form>
+                            }
+                        </td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TeamInvitation> Invitations { get; set; } = [];
+}

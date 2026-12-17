@@ -1,0 +1,7 @@
+@* Thin arrow used in Back / Next buttons. *@
+<svg class="arrow-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @if (Back) { <path d="M16 10H4m5-5-5 5 5 5" /> } else { <path d="M4 10h12m-5-5 5 5-5 5" /> }
+</svg>
+@code {
+    [Parameter] public bool Back { get; set; }
+}

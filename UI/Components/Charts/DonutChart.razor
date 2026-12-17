@@ -1,0 +1,19 @@
+@* Ring chart from plain SVG: each segment is a dash on a circle whose circumference is 100. *@
+<svg class="donut" width="@Size" height="@Size" viewBox="0 0 42 42" role="img" aria-label="@AriaLabel">
+    <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--border)" stroke-width="6" />
+    @{ double offset = 25; }
+    @foreach (var s in Segments.Where(s => s.Value > 0))
+    {
+        var share = Total == 0 ? 0 : s.Value * 100.0 / Total;
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="@s.Color" stroke-width="6"
+                stroke-dasharray="@($"{share:0.###} {100 - share:0.###}")" stroke-dashoffset="@offset.ToString("0.###")" />
+        offset -= share;
+    }
+</svg>
+@code {
+    public sealed record Segment(string Label, int Value, string Color);
+    [Parameter, EditorRequired] public IReadOnlyList<Segment> Segments { get; set; } = [];
+    [Parameter] public int Size { get; set; } = 120;
+    private int Total => Segments.Sum(s => s.Value);
+    private string AriaLabel => string.Join(", ", Segments.Select(s => $"{s.Label}: {s.Value}"));
+}

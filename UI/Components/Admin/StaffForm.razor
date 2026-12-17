@@ -1,0 +1,14 @@
+<section class="admin-panel staff-form-panel" aria-labelledby="create-staff-heading">
+    <div class="panel-heading"><div><h2 id="create-staff-heading">Create a staff account</h2><p>Choose the fixed role that matches this person's responsibility.</p></div></div>
+    <form method="post" action="/api/admin/staff" class="admin-form">
+        <AntiforgeryToken />
+        <div><label for="staff-name">Display name</label><input id="staff-name" name="DisplayName" required maxlength="100" autocomplete="name" /></div>
+        <div><label for="staff-email">Email</label><input id="staff-email" name="Email" type="email" required maxlength="254" autocomplete="email" /></div>
+        <div><label for="staff-role">Staff role</label><select id="staff-role" name="RoleName" required>
+            <option value="">Select a role</option><option>BusinessVerifier</option><option>CaseVerifier</option><option>SupportAgent</option><option>PlatformAdmin</option>
+        </select></div>
+        <div><label for="staff-password">Initial password</label><input id="staff-password" name="Password" type="password" required minlength="8" maxlength="128" pattern="@PasswordRules.HtmlPattern" title="@PasswordRules.Description" autocomplete="new-password" aria-describedby="password-help" /><small id="password-help">@PasswordRules.Description. Share it privately with this staff member.</small></div>
+        <div><label for="staff-confirm">Confirm password</label><input id="staff-confirm" name="ConfirmPassword" type="password" required minlength="8" maxlength="128" pattern="@PasswordRules.HtmlPattern" title="@PasswordRules.Description" autocomplete="new-password" /></div>
+        <div class="form-actions"><button class="primary-button" type="submit">Create staff account</button></div>
+    </form>
+</section>

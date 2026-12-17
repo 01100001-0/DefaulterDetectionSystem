@@ -1,0 +1,19 @@
+@* Search-engine and link-preview information for a public page. Private pages are marked noindex by SecurityHeaders. *@
+@inject NavigationManager Navigation
+<PageTitle>@Title | Defaulter Detection</PageTitle>
+<HeadContent>
+    <meta name="description" content="@Description" />
+    <link rel="canonical" href="@Url" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Defaulter Detection" />
+    <meta property="og:title" content="@Title" />
+    <meta property="og:description" content="@Description" />
+    <meta property="og:url" content="@Url" />
+    <meta name="twitter:card" content="summary" />
+</HeadContent>
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+    /// <summary>The address without ?query, so one page is never listed twice.</summary>
+    private string Url => new Uri(Navigation.Uri).GetLeftPart(UriPartial.Path);
+}

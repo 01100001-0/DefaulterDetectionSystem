@@ -1,0 +1,12 @@
+@* Shows the outcome of the last form post (?result=...) using the page's own message map. *@
+@if (!string.IsNullOrEmpty(Result))
+{
+    var known = Messages.TryGetValue(Result, out var entry);
+    <div class="notice @(known && entry.Success ? "notice-success" : "notice-error")" role="@(known && entry.Success ? "status" : "alert")">
+        @(known ? entry.Text : "The action could not be completed.")
+    </div>
+}
+@code {
+    [Parameter] public string? Result { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, (bool Success, string Text)> Messages { get; set; } = new Dictionary<string, (bool, string)>();
+}

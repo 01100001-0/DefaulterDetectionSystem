@@ -1,0 +1,57 @@
+@inject DashboardService Dashboards
+@inject AdminRecordsService Records
+@inject CurrentUser Session
+
+<div class="admin-page-heading">
+    <div><h1>Dashboard</h1><p>Help people get into their accounts.</p></div>
+    <div class="heading-actions"><a class="secondary-button" href="/support/emails?status=Failed">Failed emails</a><a class="primary-button" href="/support/users">Look up an account</a></div>
+</div>
+@if (S is not null)
+{
+    <div class="dash-cards">
+        <section class="dash-card" aria-labelledby="inv-h">
+            <header><h2 id="inv-h">Invitations</h2><small>All time</small></header>
+            <p class="kpi-label">Waiting to be completed</p>
+            <div class="kpi">@S.PendingInvitations</div>
+            <div class="kpi-note">@S.ExpiredInvitations expired before use</div>
+            <div class="chart-row"><DonutChart Segments="InvitationSegments" Size="96" /><Legend Segments="InvitationSegments" /></div>
+            <footer><a class="text-link" href="/support/invitations?status=Expired">Expired invitations</a></footer>
+        </section>
+        <section class="dash-card" aria-labelledby="mail-h">
+            <header><h2 id="mail-h">Email delivery</h2><small>All time</small></header>
+            <p class="kpi-label">Failed</p>
+            <div class="kpi">@S.FailedEmails</div>
+            <BarChart Bars="EmailBars" />
+            <footer><a class="text-link" href="/support/emails">Email status</a></footer>
+        </section>
+        <section class="dash-card" aria-labelledby="acc-h">
+            <header><h2 id="acc-h">Accounts</h2><small>Now</small></header>
+            <ul class="list-rows">
+                <li><div><strong>Temporarily locked</strong><small>5 wrong passwords, or locked by staff</small></div><a class="count text-link" href="/support/users?status=Locked">@S.LockedAccounts</a></li>
+                <li><div><strong>Inactive</strong><small>Deactivated by an administrator</small></div><a class="count text-link" href="/support/users?status=Inactive">@S.InactiveAccounts</a></li>
+            </ul>
+            <footer><span class="ok">You can lock and unlock sign-in. Only an administrator can deactivate an account.</span></footer>
+        </section>
+    </div>
+    <div class="table-toolbar"><h2 class="section-label" style="margin:0">Recent failed emails</h2><a class="text-link" href="/support/emails?status=Failed">View all</a></div>
+    <section class="admin-panel"><RecordTable Records="FailedEmails" Kind="emails" BasePath="/support" Caption="Recent failed emails" /></section>
+}
+@code {
+    private SupportSummary? S;
+    private IReadOnlyList<AdminRecord> FailedEmails = [];
+
+    private IReadOnlyList<DonutChart.Segment> InvitationSegments =>
+    [
+        new("Pending", S!.PendingInvitations, "var(--c-pending)"), new("Used", S.UsedInvitations, "var(--c-approved)"),
+        new("Expired", S.ExpiredInvitations, "var(--c-neutral)"), new("Revoked", S.RevokedInvitations, "var(--c-rejected)")
+    ];
+
+    private IReadOnlyList<BarChart.Bar> EmailBars =>
+        [new("Sent", S!.SentEmails, "var(--c-approved)"), new("Failed", S.FailedEmails, "var(--c-rejected)"), new("Pending", S.PendingEmails, "var(--c-pending)")];
+
+    protected override async Task OnInitializedAsync()
+    {
+        S = await Dashboards.GetSupportSummaryAsync(Session.Actor);
+        FailedEmails = (await Records.GetPageAsync(Session.Actor, "emails", null, "Failed", 1)).Items.Take(6).ToList();
+    }
+}

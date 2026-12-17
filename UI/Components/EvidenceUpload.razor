@@ -1,0 +1,34 @@
+@* Reads up to three PDF/JPG/PNG files into memory and hands them to the parent. EvidenceRules does the validation. *@
+<div class="dropzone">
+    <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m-4 4 4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
+    <span><strong>Upload files</strong> or drag and drop here</span>
+    <InputFile id="@Id" OnChange="SelectAsync" multiple accept="@EvidenceRules.AcceptAttribute" />
+    @if (_files.Count > 0)
+    {
+        <ul>@foreach (var file in _files) { <li>@file.FileName · @(Math.Max(1, file.Content.Length / 1024)) KB</li> }</ul>
+    }
+    @if (_error is not null) { <p class="field-error" role="alert">@_error</p> }
+</div>
+@code {
+    [Parameter] public string Id { get; set; } = "evidence";
+    [Parameter] public EventCallback<List<FileUpload>> FilesChanged { get; set; }
+    private List<FileUpload> _files = [];
+    private string? _error;
+
+    private async Task SelectAsync(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        if (e.FileCount > EvidenceRules.MaximumFiles) { _error = $"Choose at most {EvidenceRules.MaximumFiles} files."; return; }
+        var files = new List<FileUpload>();
+        // One byte over the limit, so EvidenceRules can report it instead of this throwing.
+        foreach (var file in e.GetMultipleFiles(EvidenceRules.MaximumFiles))
+        {
+            using var buffer = new MemoryStream();
+            try { await file.OpenReadStream(EvidenceRules.MaximumBytesPerFile + 1).CopyToAsync(buffer); }
+            catch (IOException) { _error = $"{file.Name} is larger than 2 MB."; files.Clear(); break; }
+            files.Add(new FileUpload { FileName = Path.GetFileName(file.Name), Content = buffer.ToArray() });
+        }
+        _files = files;
+        await FilesChanged.InvokeAsync(files);
+    }
+}

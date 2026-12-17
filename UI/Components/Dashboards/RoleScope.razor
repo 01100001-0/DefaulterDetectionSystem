@@ -1,0 +1,25 @@
+@* "Your access" card: what this role does and what is outside it. *@
+<section class="dash-card" aria-labelledby="scope-h">
+    <header><h2 id="scope-h">Your access</h2><small>@Role</small></header>
+    <ul class="list-rows scope">
+        @foreach (var item in Can) { <li><span>@item</span><span class="ok">Yes</span></li> }
+        @foreach (var item in Cannot) { <li><span class="muted">@item</span><span class="ok">No</span></li> }
+    </ul>
+</section>
+@code {
+    [Parameter, EditorRequired] public string Role { get; set; } = "";
+    private string[] Can => Role switch
+    {
+        ProjectRoles.BusinessVerifier => ["Review business details, proof and the representative", "Approval creates the business and invites the representative"],
+        ProjectRoles.CaseVerifier => ["Review submitted cases and evidence", "Approve or reject cases"],
+        ProjectRoles.SupportAgent => ["Look up accounts, invitations and email status", "Send replacement invitation links"],
+        _ => []
+    };
+    private string[] Cannot => Role switch
+    {
+        ProjectRoles.BusinessVerifier => ["Cases, CNIC search or accounts"],
+        ProjectRoles.CaseVerifier => ["CNIC search, editing cases, applications"],
+        ProjectRoles.SupportAgent => ["Changing account access, cases, applications, audit history"],
+        _ => []
+    };
+}
