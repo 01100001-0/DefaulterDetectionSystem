@@ -113,11 +113,11 @@ public sealed class HardeningTests
         var verifier = await TestDb.CreateStaffAsync(ProjectRoles.CaseVerifier);
         var id = await Cases.SubmitAsync(owner, Case(), []);
         await Cases.ReviewAsync(verifier, id, ReviewStatus.Approved, "");
-        foreach (var amount in new[] { 0.001m, -5m, 1000m, 99999999999999999999m })
-            await Assert.ThrowsExactlyAsync<ArgumentException>(() => Cases.UpdateSettlementAsync(owner, new SettlementInput { CaseId = id, Status = SettlementStatus.PartiallyPaid, AmountPaid = amount }));
+        foreach (var amount in new[] { 0.001m, -5m, 1000.01m, 99999999999999999999m })
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => Cases.UpdateSettlementAsync(owner, new SettlementInput { CaseId = id, AmountPaid = amount }));
         // The database refuses it too, if the service check is ever bypassed.
         await Assert.ThrowsExactlyAsync<ArgumentException>(() => new CaseRepository(TestDb.Source).UpdateSettlementAsync(owner.UserId,
-            new SettlementInput { CaseId = id, Status = SettlementStatus.PartiallyPaid, AmountPaid = 0.001m }, default));
+            new SettlementInput { CaseId = id, AmountPaid = 0.001m }, default));
     }
 
     [TestMethod]

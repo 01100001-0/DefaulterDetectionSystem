@@ -148,4 +148,4 @@ STRESS TEST (20,000 cases, 5,000 waiting applications, 50,000 audit rows)
 
   100 people at once: every page answered, no errors.
   Record search with 50,000 records and 100 people at once: 0.08 s typical, no wrong answers.
-  Automated tests: 135 of 135 passed, plus 490 role-by-role checks on the running site. Known vulnerable packages: none.
+  Automated tests: 137 of 137 passed, plus 490 role-by-role checks on the running site. Known vulnerable packages: none.

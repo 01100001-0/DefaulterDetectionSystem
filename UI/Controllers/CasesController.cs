@@ -34,7 +34,7 @@ public sealed class CasesController(CaseService cases, CurrentUser currentUser) 
     public async Task<IActionResult> Details([FromForm] CaseDetailsInput input, CancellationToken cancellationToken)
     {
         try { return LocalRedirect($"/cases/{input.CaseId}?result=" + (await cases.UpdateDetailsAsync(currentUser.Actor, input, cancellationToken) ? "details-saved" : "details-unchanged")); }
-        catch (ArgumentException ex) { return LocalRedirect($"/cases/{input.CaseId}?result=details-invalid&why={Uri.EscapeDataString(ex.Message.Split(" (Parameter")[0])}"); }
+        catch (ArgumentException) { return LocalRedirect($"/cases/{input.CaseId}?result=details-invalid"); }
     }
 
     [HttpGet("evidence/{id:guid}")]

@@ -22,7 +22,6 @@ else
         @if (CaseService.CanEdit(Session.Actor, Detail)) { <div class="heading-actions"><a class="secondary-button" href="/cases/@Detail.Id/edit">Edit case</a></div> }
     </div>
     <ResultNotice Result="@Result" Messages="CaseMessages.All" />
-    @if (Result == "details-invalid" && !string.IsNullOrWhiteSpace(Why)) { <div class="notice notice-error" role="alert">@Why</div> }
 
     <div class="detail-layout">
         <div>
@@ -140,7 +139,6 @@ else
     [CascadingParameter] private HttpContext Http { get; set; } = default!;
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery] public string? Result { get; set; }
-    [SupplyParameterFromQuery] public string? Why { get; set; }
     private CaseDetail? Detail;
     private (string Href, string Label) Back => Session.Actor.Role switch
     {

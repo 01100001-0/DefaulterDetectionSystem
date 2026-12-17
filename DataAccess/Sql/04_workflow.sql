@@ -854,10 +854,10 @@ BEGIN
         RAISE EXCEPTION 'Invalid details' USING ERRCODE = '22023';
     END IF;
     SELECT * INTO v_person FROM public.case_people WHERE id = v_row.person_id FOR UPDATE;
-    IF v_person.phone_number IS DISTINCT FROM coalesce(p_phone, '') THEN v_changed := v_changed || 'phone'; END IF;
-    IF v_person.complete_address IS DISTINCT FROM coalesce(p_address, '') THEN v_changed := v_changed || 'address'; END IF;
-    IF v_row.contact_attempts IS DISTINCT FROM trim(p_contact_attempts) THEN v_changed := v_changed || 'contact attempts'; END IF;
-    IF v_row.description IS DISTINCT FROM trim(p_description) THEN v_changed := v_changed || 'description'; END IF;
+    IF v_person.phone_number IS DISTINCT FROM coalesce(p_phone, '') THEN v_changed := array_append(v_changed, 'phone'); END IF;
+    IF v_person.complete_address IS DISTINCT FROM coalesce(p_address, '') THEN v_changed := array_append(v_changed, 'address'); END IF;
+    IF v_row.contact_attempts IS DISTINCT FROM trim(p_contact_attempts) THEN v_changed := array_append(v_changed, 'contact attempts'); END IF;
+    IF v_row.description IS DISTINCT FROM trim(p_description) THEN v_changed := array_append(v_changed, 'description'); END IF;
     IF cardinality(v_changed) = 0 THEN RETURN false; END IF;
     UPDATE public.case_people SET phone_number = coalesce(p_phone, ''), phone_lookup_hash = p_phone_hash, complete_address = coalesce(p_address, '') WHERE id = v_row.person_id;
     UPDATE public.defaulter_cases SET contact_attempts = trim(p_contact_attempts), description = trim(p_description), updated_at = clock_timestamp() WHERE id = p_case;
