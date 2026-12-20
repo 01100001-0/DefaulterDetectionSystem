@@ -34,6 +34,8 @@ It was built as a semester project for a .NET course.
 
 Npgsql is the only NuGet package the application uses.
 
+For what is finished, how it was tested and what could come next, see [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
 ## Architecture
 
 The solution has six projects, and each layer depends only on the layers below it:
