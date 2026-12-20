@@ -51,7 +51,7 @@ The system does not store an "is a defaulter" flag. A person can have several re
 4. A case verifier approves or rejects it. If the case was edited after the verifier opened it, the decision is refused and the verifier must read it again.
 5. An approved case appears in search. A rejected case never does.
 
-### Payments and later updates
+### Payments and updates after approval
 - On an approved case, the business enters the total paid so far. The status follows from the amount: Active at 0, Partially paid in between, Cleared when everything is paid. "Mark fully paid" does it in one click, and every change is kept in the history.
 - After approval, the name, CNIC, product, invoice, date and amount are locked, because a verifier approved exactly those. Phone, address, contact attempts and description can still be updated, and each update is audited.
 - Saving from a page that is out of date is refused, so two people cannot overwrite each other.
@@ -85,14 +85,6 @@ The solution has six projects:
 | `Tests` | Unit tests and integration tests against PostgreSQL |
 
 A request travels: page or controller → service → repository → PostgreSQL function → database, and back the same way. Pages never contain SQL. Permissions are checked in the service and again inside each SQL function, and every database call runs as a single transaction.
-
-### Differences from the original course plan
-
-The first plan had separate API and client projects, a separate representative verifier, and no payments. During development:
-- The API and the Blazor client became one host. Pages post to controllers in the same app, which keeps sign-in simpler and safer.
-- The business verifier and representative verifier became one role, because the applicant is the representative.
-- Payment tracking was added at the user's request, so a cleared debt stays visible with its status.
-- Data access uses PostgreSQL functions through Npgsql instead of SQL Server stored procedures.
 
 ## Data
 
