@@ -118,7 +118,33 @@ For a demonstration, fill the database with invented businesses, staff and about
 dotnet run --project .\UI -- --seed-sample
 ```
 
-Every sample account uses the password `Demo@2026!`. The command prints the accounts it created. Before using real data, switch all sample accounts off with:
+The command needs an administrator to exist first (see `--create-admin` above). Every sample account uses the password `Demo@2026!`. All names, businesses and numbers are invented.
+
+| Role | Email |
+|---|---|
+| Business verifier | `hina.qureshi@defaulterdetection.example` |
+| Business verifier | `imran.yousafzai@defaulterdetection.example` |
+| Case verifier | `saad.mehmood@defaulterdetection.example` |
+| Case verifier | `rabia.anwar@defaulterdetection.example` |
+| Support agent | `maham.iqbal@defaulterdetection.example` |
+| Business owner, Zarbano Electronics | `ayesha.siddiqui@zarbanoelectronics.example` |
+| Employee, Zarbano Electronics | `bilal.hashmi@zarbanoelectronics.example` |
+| Business owner, Mehrvan Motors | `khurram.warraich@mehrvanmotors.example` |
+| Employee, Mehrvan Motors | `adnan.lashari@mehrvanmotors.example` |
+| Business owner, Karwanex Mobiles | `shayan.jatoi@karwanexmobiles.example` |
+| Employee, Karwanex Mobiles | `areeba.soomro@karwanexmobiles.example` |
+
+The administrator is the account you created with `--create-admin`. Rehvora Traders is suspended on purpose, so its people cannot sign in.
+
+CNICs to try on the public search page (`/lookup`) or in a business account's CNIC search:
+
+| CNIC | Result |
+|---|---|
+| `30214-8124488-7` | Has a record |
+| `30666-5989508-5` | Has a record that was paid in full |
+| `30999-0000000-1` | No record |
+
+Before using real data, switch all sample accounts off with:
 
 ```powershell
 dotnet run --project .\UI -- --disable-demo
