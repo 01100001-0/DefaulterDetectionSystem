@@ -29,16 +29,15 @@ It was built as a semester project for a .NET course.
 - ASP.NET Core with Blazor Web App (server rendering, interactive only for the forms that upload files) and MVC controllers for form posts
 - PostgreSQL 18, accessed through Npgsql 10 and stored functions (no ORM)
 - ASP.NET Core cookie authentication with server-side sessions, `PasswordHasher` (PBKDF2-HMAC-SHA512, 220,000 iterations) and Data Protection for CNIC encryption
-- MSTest for unit and integration tests
 - Plain CSS, with no UI framework
 
 Npgsql is the only NuGet package the application uses.
 
-For the full workflow, every role, how it was tested and what could come next, see [docs/PROJECT.md](docs/PROJECT.md).
+For the full workflow, every role and what could come next, see [docs/PROJECT.md](docs/PROJECT.md).
 
 ## Architecture
 
-The solution has six projects, and each layer depends only on the layers below it:
+The solution has five projects, and each layer depends only on the layers below it:
 
 | Project | Contents |
 |---|---|
@@ -47,7 +46,6 @@ The solution has six projects, and each layer depends only on the layers below i
 | `Services` | Business logic: role checks, validation, encryption, payment and review rules |
 | `DataAccess` | Repositories, the SQL scripts in `DataAccess/Sql` and database setup |
 | `UI` | The single web host: Razor pages, controllers, layouts, middleware, CSS |
-| `Tests` | Unit tests and integration tests against a real PostgreSQL database |
 
 Every request goes from a page or controller to a service, then to a repository that calls a PostgreSQL function. Permissions are checked twice: once in the service and again inside the SQL function, so a mistake in one layer cannot leak another business's data. Each database call runs as one transaction, so it saves completely or not at all.
 
@@ -157,17 +155,3 @@ Without mail settings, emails (invitations and password resets) are saved as `.e
 ```powershell
 dotnet user-secrets set "Email:Password" "YOUR_APP_PASSWORD" --project .\UI
 ```
-
-## Tests
-
-The integration tests need a separate, disposable database, never the real one:
-
-```powershell
-$env:DDS_TEST_DB = "Host=localhost;Port=5432;Database=defaulter_detection_test;Username=postgres;Password=YOUR_PASSWORD"
-$env:ConnectionStrings__PostgreSQL = $env:DDS_TEST_DB
-dotnet run --project .\UI -- --setup-database
-Remove-Item Env:ConnectionStrings__PostgreSQL
-dotnet test --project .\Tests\Tests.csproj
-```
-
-There are 137 tests covering validation, every role's permissions, payments, sessions, paging and concurrent updates.

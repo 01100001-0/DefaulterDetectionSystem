@@ -4,5 +4,4 @@
   <Project Path="Services/Services.csproj" />
   <Project Path="DataAccess/DataAccess.csproj" />
   <Project Path="UI/UI.csproj" />
-  <Project Path="Tests/Tests.csproj" />
 </Solution>

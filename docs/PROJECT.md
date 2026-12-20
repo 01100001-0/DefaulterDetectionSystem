@@ -73,7 +73,7 @@ Payment status (Active, Partially paid, Cleared) applies only to approved cases.
 
 ## Architecture
 
-The solution has six projects:
+The solution has five projects:
 
 | Project | Contents |
 |---|---|
@@ -82,7 +82,6 @@ The solution has six projects:
 | `Services` | Business logic: role checks, validation, encryption, workflow and payment rules |
 | `DataAccess` | Repositories, the SQL scripts in `DataAccess/Sql`, database setup and email sending |
 | `UI` | The single web host: Blazor pages and components, MVC controllers for form posts, layouts, middleware and CSS |
-| `Tests` | Unit tests and integration tests against PostgreSQL |
 
 A request travels: page or controller → service → repository → PostgreSQL function → database, and back the same way. Pages never contain SQL. Permissions are checked in the service and again inside each SQL function, and every database call runs as a single transaction.
 
@@ -102,14 +101,6 @@ Main tables: `business_applications`, `businesses`, `project_users`, `project_in
 - Password reset and invitation links are random, single use and stored only as hashes.
 - Anti-forgery tokens on every form, a Content Security Policy, rate limits on sign-in and public search, and text fields that refuse script tags.
 - Error pages for 400, 403, 404, 429, 500 and 503 that never show technical details, and a `/health` endpoint.
-
-## How it was checked
-
-- 137 automated tests (MSTest), most of them against a real PostgreSQL database. They cover validation, every role's permissions, payments, sessions, paging and concurrent updates.
-- A role-by-role run of the live site, about 490 checks: which pages each role can open, which actions are refused, and every action each role is allowed to take.
-- A load test with 20,000 cases and 100 people at once. The case list loaded in about 0.2 seconds, and search answered in about 0.08 seconds with no wrong results.
-
-Real email delivery and deployment to a public server have not been tested yet.
 
 ## What could be added next
 
